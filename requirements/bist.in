@@ -30,6 +30,8 @@ packaging
 pydantic-settings
 pymongo
 python-redis-lock
+# In-process SQL for market data checks and queries.
+duckdb
 # Required by upstream; Qlib and our data layer read Parquet with it.
 # Releases from 26 on refuse to import with NumPy 1.x, but do not declare it.
 pyarrow<26

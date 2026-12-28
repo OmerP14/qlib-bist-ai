@@ -2,7 +2,7 @@
 
 A research and paper-trading platform for Borsa Istanbul (BIST), built as an extension of [Microsoft Qlib](https://github.com/microsoft/qlib).
 
-> **Status: early development.** The secure foundation is in place. There is no BIST data, prediction model, trading strategy or dashboard yet, and nothing here produces investment signals.
+> **Status: early development.** The secure foundation and the market data layer are in place. There is no real BIST data, prediction model, trading strategy or dashboard yet, and nothing here produces investment signals.
 
 ## What works today
 
@@ -11,13 +11,14 @@ A research and paper-trading platform for Borsa Istanbul (BIST), built as an ext
 | Environment | Python 3.12, hash-locked dependencies, no known vulnerabilities in the locked set as of 2026-12-28 |
 | Qlib runtime | Local initialisation with SQLite experiment tracking (`qlib_bist.config`) |
 | Security guards | Verified pickle loading, configuration allowlist, localhost-only checks (`qlib_bist.security`) |
+| Market data layer | Provider interface, table schemas, quality checks, point-in-time index membership and Parquet storage (`qlib_bist.data`), tested on invented data only |
 | Tests | Offline tests on synthetic data, with network access blocked (`tests/bist`) |
 
-The packages `data`, `models`, `strategies`, `backtesting`, `risk`, `portfolio` and `dashboard` are empty placeholders.
+The packages `models`, `strategies`, `backtesting`, `risk`, `portfolio` and `dashboard` are empty placeholders.
 
 ## What is planned
 
-- BIST historical data, trading calendar and corporate actions
+- A real source of BIST prices, calendar and corporate actions. None is connected; see [providers](docs/data/providers.md)
 - BIST market rules: price limits by market, price steps, costs and T+2 settlement
 - Baseline and machine learning models with chronological out-of-sample validation
 - Risk management and paper trading
@@ -38,6 +39,7 @@ You need Windows, Python 3.12, [uv](https://docs.astral.sh/uv/) and the Microsof
 ## Documentation
 
 - [Architecture](docs/architecture/overview.md)
+- [Market data layer](docs/data/schemas.md) and [provider comparison](docs/data/providers.md)
 - [Windows setup](docs/development/windows-setup.md)
 - [Dependencies](docs/development/dependencies.md)
 - [Roadmap](docs/development/roadmap.md)

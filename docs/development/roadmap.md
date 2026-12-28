@@ -6,7 +6,8 @@ Each phase needs explicit approval before it starts. Only phases marked **done**
 |---|---|---|
 | 0 | Security and architecture audit | **Done** |
 | 1 | Secure, reproducible foundation | **Done** |
-| 2 | BIST historical data: source and usage rights, calendar, instruments, index membership | Planned |
+| 2 | Data source research, schemas, quality checks and storage, on synthetic data | **Done**, awaiting review |
+| 2b | First real data provider and BIST 100 membership history | Blocked: needs usage rights and approval |
 | 3 | Data validation, corporate actions and preprocessing | Planned |
 | 4 | Baseline strategies and BIST market rules | Planned |
 | 5 | Machine learning models | Planned |
@@ -20,10 +21,14 @@ Each phase needs explicit approval before it starts. Only phases marked **done**
 
 ## Decisions needed
 
-**Before Phase 2 collects any data**
+**Before any real data is collected (2b)**
 
-- Which source provides prices, and do its terms allow this use? Terms and prices for Borsa Istanbul DataStore are not yet known.
-- Is there a source for historical BIST 100 membership? Without one, results carry survivorship bias and must say so.
+- Which route in [providers](../data/providers.md): written permission from Borsa İstanbul, DataStore, or a paid provider?
+- May index notices be stored to rebuild BIST 100 membership since July 2013? Until then, back-tests carry survivorship bias and must say so.
+
+**Before Phase 3**
+
+- Phase 3 code can be written and tested on synthetic data. Its results can only be validated against the market after 2b.
 
 **Before Phase 5**
 

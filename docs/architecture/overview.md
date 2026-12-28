@@ -6,14 +6,17 @@
 qlib_bist/            our extension
   config/             Qlib initialisation and local experiment tracking   implemented
   security/           guards for files, configurations and hosts          implemented
-  data/ models/ strategies/ backtesting/ risk/ portfolio/ dashboard/      placeholders
+  data/               schemas, quality checks, storage, index membership implemented, no real source
+  models/ strategies/ backtesting/ risk/ portfolio/ dashboard/      placeholders
 qlib/                 upstream Microsoft Qlib
 requirements/         our locked environment
 tests/bist/           our offline tests
 var/                  local runtime state, ignored by Git
 ```
 
-Intended data flow (planned):
+The data layer does not import Qlib and is described in [market data layer](../data/schemas.md).
+
+Intended data flow (validation is implemented, the rest is planned):
 
 ```text
 Market data -> Validation -> Features -> Models -> Signals -> Risk -> Paper trading -> Reports

@@ -26,6 +26,7 @@ The unsafe code below still exists in `qlib/`. Our guards only help code that us
 | `Serializable.load` runs arbitrary code by default | `qlib/utils/serial.py` | Project rule: use `load_verified_pickle` |
 | Unrestricted `pd.read_pickle` | `qlib/data/cache.py`, `qlib/utils/__init__.py` | Disk caches are off in `init_qlib` |
 | `qrun` renders templates, logs the environment variables they name, and imports any package | `qlib/cli/run.py` | Project rule: use `load_trusted_config` |
+| Market data used outside its licence | Any future provider | `collect` requires confirmed permission; data stays in `var/` |
 | Example data is downloaded without a checksum | `qlib/tests/data.py` | Project rule; blocked in tests by the offline plugin |
 | LightGBM CVE-2026-92786, no fixed release | Not installed | Decide before Phase 5 |
 | An old token-like string in Git history | `qlib/tests/data.py`, commit `21f0b394` | From public upstream history; not ours, and not tested for validity |

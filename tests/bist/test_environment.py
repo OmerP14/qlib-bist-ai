@@ -45,7 +45,9 @@ def test_installed_packages_match_the_lock():
     assert installed == _locked()
 
 
-@pytest.mark.parametrize("package", ["torch", "tianshou", "gym", "lightgbm", "mlflow", "flask", "matplotlib", "jupyter", "nbconvert"])
+@pytest.mark.parametrize(
+    "package", ["torch", "tianshou", "gym", "lightgbm", "mlflow", "flask", "matplotlib", "jupyter", "nbconvert"]
+)
 def test_excluded_packages_are_absent(package):
     assert package not in _installed()
 
