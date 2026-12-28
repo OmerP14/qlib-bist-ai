@@ -6,10 +6,10 @@ Each phase needs explicit approval before it starts. Only phases marked **done**
 |---|---|---|
 | 0 | Security and architecture audit | **Done** |
 | 1 | Secure, reproducible foundation | **Done** |
-| 2 | Data source research, schemas, quality checks and storage, on synthetic data | **Done**, awaiting review |
-| 2b | First real data provider and BIST 100 membership history | Blocked: needs usage rights and approval |
-| 3 | Data validation, corporate actions and preprocessing | Planned |
-| 4 | Baseline strategies and BIST market rules | Planned |
+| 2 | Data source research, schemas, quality checks and storage | **Done** |
+| 3 | Multi-market data engine: local import, corporate action adjustment, Qlib conversion, US price adapter | **Done** |
+| 3b | First real data: US with the user's own Twelve Data key, BIST after permission | US prices **done** for ten shares; dividends and BIST open |
+| 4 | Baseline strategies and BIST market rules | **Done**, awaiting review. BIST rules tested on synthetic data only |
 | 5 | Machine learning models | Planned |
 | 6 | Backtesting and benchmark comparison | Planned |
 | 7 | Portfolio and risk management | Planned |
@@ -21,14 +21,16 @@ Each phase needs explicit approval before it starts. Only phases marked **done**
 
 ## Decisions needed
 
-**Before any real data is collected (2b)**
+**Before real data is used (3b)**
 
-- Which route in [providers](../data/providers.md): written permission from Borsa İstanbul, DataStore, or a paid provider?
+- US: splits and dividends need a separate source.
+- US: which ten shares form the test universe? The current list is provisional.
+- BIST: which route in [providers](../data/providers.md)?
 - May index notices be stored to rebuild BIST 100 membership since July 2013? Until then, back-tests carry survivorship bias and must say so.
 
-**Before Phase 3**
+**Before results are taken seriously**
 
-- Phase 3 code can be written and tested on synthetic data. Its results can only be validated against the market after 2b.
+- Which broker's commission should be assumed for BIST and for US shares? Until then, costs are only scenarios.
 
 **Before Phase 5**
 

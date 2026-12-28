@@ -1,8 +1,8 @@
 # Qlib BIST AI
 
-A research and paper-trading platform for Borsa Istanbul (BIST), built as an extension of [Microsoft Qlib](https://github.com/microsoft/qlib).
+A private research and paper-trading platform for Borsa Istanbul (BIST), with support for US markets, built as an extension of [Microsoft Qlib](https://github.com/microsoft/qlib).
 
-> **Status: early development.** The secure foundation and the market data layer are in place. There is no real BIST data, prediction model, trading strategy or dashboard yet, and nothing here produces investment signals.
+> **Status: early development.** The secure foundation, the market data engine and four simple baseline strategies are in place. They have run on daily prices of ten US shares, but not yet on any BIST data. No market data is included, there is no prediction model or dashboard yet, and nothing here produces investment signals.
 
 ## What works today
 
@@ -11,14 +11,17 @@ A research and paper-trading platform for Borsa Istanbul (BIST), built as an ext
 | Environment | Python 3.12, hash-locked dependencies, no known vulnerabilities in the locked set as of 2026-12-28 |
 | Qlib runtime | Local initialisation with SQLite experiment tracking (`qlib_bist.config`) |
 | Security guards | Verified pickle loading, configuration allowlist, localhost-only checks (`qlib_bist.security`) |
-| Market data layer | Provider interface, table schemas, quality checks, point-in-time index membership and Parquet storage (`qlib_bist.data`), tested on invented data only |
+| Market data | Import of local CSV and Parquet files, quality checks, Parquet snapshots, point-in-time index membership and conversion to Qlib (`qlib_bist.data`) |
+| Markets | BIST, NASDAQ and NYSE definitions: currency, calendar, costs and price limits (`qlib_bist.markets`) |
+| US prices | Adapter for Twelve Data's free plan. Needs your own free API key |
+| Baseline strategies | Equal weight, momentum and moving average, as a yardstick for later models (`qlib_bist.strategies`) |
 | Tests | Offline tests on synthetic data, with network access blocked (`tests/bist`) |
 
 The packages `models`, `strategies`, `backtesting`, `risk`, `portfolio` and `dashboard` are empty placeholders.
 
 ## What is planned
 
-- A real source of BIST prices, calendar and corporate actions. None is connected; see [providers](docs/data/providers.md)
+- A permitted source of BIST prices. None is available yet; see [providers](docs/data/providers.md)
 - BIST market rules: price limits by market, price steps, costs and T+2 settlement
 - Baseline and machine learning models with chronological out-of-sample validation
 - Risk management and paper trading
@@ -39,7 +42,9 @@ You need Windows, Python 3.12, [uv](https://docs.astral.sh/uv/) and the Microsof
 ## Documentation
 
 - [Architecture](docs/architecture/overview.md)
-- [Market data layer](docs/data/schemas.md) and [provider comparison](docs/data/providers.md)
+- [Importing data](docs/data/import.md)
+- [Market data layer](docs/data/schemas.md)
+- [Baseline strategies](docs/strategies/baselines.md) and [provider comparison](docs/data/providers.md)
 - [Windows setup](docs/development/windows-setup.md)
 - [Dependencies](docs/development/dependencies.md)
 - [Roadmap](docs/development/roadmap.md)

@@ -1,4 +1,4 @@
-"""BIST exchange rules: price limits, lots, ticks, costs and settlement.
+"""Back-test reports and comparison with a benchmark.
 
-Planned; not implemented. See docs/development/roadmap.md.
+Planned; not implemented. Market rules are in ``qlib_bist.markets``. See docs/development/roadmap.md.
 """

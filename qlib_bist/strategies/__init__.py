@@ -1,4 +1,4 @@
-"""Trading strategies.
+"""Baseline trading strategies: ``python -m qlib_bist.strategies --help``.
 
-Planned; not implemented. See docs/development/roadmap.md.
+``baselines`` imports Qlib, so it is not imported here. See docs/strategies/baselines.md.
 """
