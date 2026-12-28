@@ -1,0 +1,5 @@
+# The local dashboard. Installed on top of bist.lock; the bot does not need it.
+-c bist.lock
+
+streamlit
+plotly

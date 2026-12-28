@@ -14,7 +14,7 @@ No administrator rights are needed if the prerequisites are already installed. R
 ```powershell
 $env:UV_PYTHON_DOWNLOADS = "never"
 uv venv --python 3.12 .venv
-uv pip sync --require-hashes --only-binary :all: requirements/bist.lock requirements/bist-dev.lock
+uv pip sync --require-hashes --only-binary :all: requirements/bist.lock requirements/bist-dev.lock requirements/dashboard.lock
 
 $env:SETUPTOOLS_SCM_PRETEND_VERSION_FOR_PYQLIB = "0.9.9.dev1"
 uv pip install --no-deps --no-build-isolation -e .

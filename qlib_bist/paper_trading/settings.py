@@ -4,8 +4,12 @@ They are copied into a strategy version when it is frozen. A later change of the
 file affects new versions only.
 """
 
+import re
+import shutil
+import tempfile
 import tomllib
 from dataclasses import dataclass, replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Mapping
 
@@ -98,3 +102,47 @@ def load_settings(directory: Path) -> Dict[str, MarketSettings]:
         raise ValueError(f"{SETTINGS_FILE}: bilinmeyen bölüm: {', '.join(sorted(unknown))}")
     order = sorted(MARKET_DEFAULTS, key=lambda code: code != PRIMARY_MARKET)
     return {code: _market(code, content.get(code, {})) for code in order}
+
+
+def save_market(directory: Path, market: str, entries: Mapping[str, Any], now: datetime) -> Path:
+    """Replace the section of one market and keep everything else in the file. Return the path of the file.
+
+    ``entries`` has the names of the file, with the limits under ``risk``. The new file is checked before it
+    replaces the old one, of which a copy is kept.
+    """
+    if market not in MARKET_DEFAULTS:
+        raise ValueError(f"Bilinmeyen pazar: {market}")
+    path = Path(directory) / SETTINGS_FILE
+    old = path.read_text(encoding="utf-8") if path.is_file() else ""
+    kept, skip = [], False
+    for line in old.splitlines():
+        if re.match(r"\s*\[", line):
+            skip = re.match(rf"\s*\[+\s*[\"']?{market}[\"']?\s*[.\]]", line) is not None
+        if not skip:
+            kept.append(line)
+
+    def value(item: Any) -> str:
+        if isinstance(item, bool):
+            return str(item).lower()
+        if isinstance(item, (int, float)):
+            return repr(item)
+        if not re.fullmatch(r"[a-z_]{1,40}", str(item)):
+            raise ValueError("Geçersiz ayar değeri")
+        return f'"{item}"'
+
+    plain = [f"{name} = {value(item)}" for name, item in entries.items() if name != "risk"]
+    limits = [f"{name} = {value(item)}" for name, item in entries.get("risk", {}).items()]
+    text = "\n".join([*kept, "", f"[{market}]", *plain, "", f"[{market}.risk]", *limits, ""]).lstrip("\n")
+    with tempfile.TemporaryDirectory() as folder:
+        (Path(folder) / SETTINGS_FILE).write_text(text, encoding="utf-8")
+        load_settings(Path(folder))  # raises for anything that the bot would not accept
+    before, after = (tomllib.loads(content) for content in (old, text))
+    if {k: v for k, v in before.items() if k != market} != {k: v for k, v in after.items() if k != market}:
+        raise ValueError(f"{SETTINGS_FILE} otomatik değiştirilemedi; dosyayı elle düzenleyin")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if old:
+        shutil.copyfile(path, path.with_name(f"ayarlar-{now:%Y%m%d-%H%M%S-%f}.toml"))
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(text, encoding="utf-8")
+    temporary.replace(path)
+    return path

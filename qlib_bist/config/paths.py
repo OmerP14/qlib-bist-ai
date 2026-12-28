@@ -1,6 +1,7 @@
 """Locations of local state."""
 
-from dataclasses import dataclass
+import os
+from dataclasses import dataclass, field
 from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
@@ -8,9 +9,12 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
 @dataclass(frozen=True)
 class RuntimePaths:
-    """Locations of local state. The default root, ``var/``, is ignored by Git."""
+    """Locations of local state. The default root, ``var/``, is ignored by Git.
 
-    root: Path = REPOSITORY_ROOT / "var"
+    ``QLIB_BIST_VAR`` names another root, for trials that must not touch the user's portfolios.
+    """
+
+    root: Path = field(default_factory=lambda: Path(os.environ.get("QLIB_BIST_VAR") or REPOSITORY_ROOT / "var"))
 
     @property
     def tracking_db(self) -> Path:

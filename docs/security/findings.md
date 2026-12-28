@@ -35,7 +35,7 @@ The unsafe code below still exists in `qlib/`. Our guards only help code that us
 
 Application code enters Qlib through `init_qlib()`, which always installs `LocalExpManager`. `tests/bist/test_security_boundary.py` reads the source of `qlib_bist` and fails if it imports pickle-like loaders or network clients, passes `trusted` or `weights_only`, or starts Qlib any other way.
 
-The data command line, `python -m qlib_bist.data`, reads only CSV, Parquet and TOML, with size limits, and never follows links out of the dataset directory. `init_qlib()` refuses Qlib data that `export_qlib()` did not write. Only three files may use the network: `data/twelve_data.py`, `data/sec_splits.py` and `fundamentals/sec_edgar.py`. All use HTTPS to fixed addresses, no redirects and no proxy settings from the environment. The API key is read from `.env` or the environment, sent only in a request header and never stored with the answers.
+The data command line, `python -m qlib_bist.data`, reads only CSV, Parquet and TOML, with size limits, and never follows links out of the dataset directory. `init_qlib()` refuses Qlib data that `export_qlib()` did not write. Only five files may use the network: `data/twelve_data.py`, `data/sec_splits.py`, `fundamentals/sec_edgar.py`, `news/rss.py` and `notifications/telegram.py`. All use HTTPS to fixed addresses, no redirects and no proxy settings from the environment. The API key is read from `.env` or the environment, sent only in a request header and never stored with the answers.
 
 Trained models are never pickled. `models/portable.py` writes and reads them as JSON with numbers only, requires a SHA-256 from a separate source, and checks every value; tree nodes must point forwards, so a manipulated file cannot cause an endless loop.
 
@@ -43,7 +43,7 @@ Trained models are never pickled. `models/portable.py` writes and reads them as 
 
 | Risk | Control |
 |---|---|
-| Virtual orders reach a real account | No broker code exists. A test limits network clients to three named files, none of them in `paper_trading` |
+| Virtual orders reach a real account | No broker code exists. A test limits network clients to five named files, none of them in `paper_trading` |
 | A model or configuration is changed later | SHA-256 of the frozen configuration and model file, compared in every cycle |
 | The database is damaged or taken from an older state | One transaction per session, automatic copies, integrity check before a restore; an active halt survives a restore |
 | Keys in the database, log or reports | Never written; a test searches for them |
@@ -66,6 +66,34 @@ Anyone who can write to `var/paper` can change results. The bot protects against
 Telegram and its operators can read the messages. Whoever controls the bot account at BotFather can read and send in its name.
 
 Published language models are data from strangers. None is stored or loaded here; notebook 08 accepts pinned safetensors files only.
+
+## Dashboard
+
+| Risk | Control |
+|---|---|
+| Access from the network | Bound to `127.0.0.1`, checked in code. No option changes the address; nothing touches the firewall |
+| Another website sends requests to the local page | Host names limited to this computer, CORS and XSRF protection on |
+| A button acts twice, or a page view acts at all | One-use tickets, one job at a time, the bot's locks. Pages open the database read-only |
+| Commands from user input | One fixed command starts the bot. Folders are chosen from a list, file names of uploads are never used |
+| Hostile upload | Only JSON models with a matching SHA-256, and CSV or JSONL news. 25 MB limit, no pickle |
+| Markup in news, names or reasons | Escaped in `ui.py`; links only to plain https addresses. No remote images |
+| Keys on the page | Only whether they exist is shown. Logs and errors pass through `redact` |
+| Invented and real data mixed | Separate folders and databases; actions refuse a database with the wrong kind |
+| Usage data sent to Streamlit | Switched off. In the browser test, no request left the computer |
+
+There is no login: whoever uses this Windows account can use the dashboard. `redact` recognises the values in `.env` and common patterns, not every possible secret.
+
+**Mitigated finding without a fix:** [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) in Pillow, which Streamlit requires.
+
+| Question | Advisory, read on 2026-12-28 |
+|---|---|
+| Affected | All versions up to 13.0.0, the newest. No patched version, so changing the version does not help |
+| Severity | Moderate, CVSS 4.0 score 5.7. Local, passive user interaction. Only availability: the program crashes |
+| Trigger | A crafted 32-bit TIFF, then a division or modulo by -1 in `ImageMath` |
+| Exposure here | The dashboard accepts no pictures. In the installed packages, only Pillow itself contains `ImageMath` |
+| Mitigation | `qlib_bist/dashboard/__init__.py` makes `PIL.ImageMath` impossible to import. A test checks it |
+
+Update Pillow as soon as a fix exists, and check then whether the block can go.
 
 ## Google Colab
 

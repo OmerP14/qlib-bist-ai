@@ -13,7 +13,7 @@ Each phase needs explicit approval before it starts. Only phases marked **done**
 | 6 | BIST-first architecture, Google Colab, fundamental analysis and risk management | **Done**. Not run on live Colab; no BIST data |
 | 7 | [Automated paper trading](../research/paper-trading.md) | **Done**. BIST side tested on synthetic data only |
 | 8 | [News analysis, stock reports](../research/news.md), KAP interface and Telegram notifications | **Done**. No KAP connection, no message sent, quality measured on invented sentences |
-| 9 | Professional Turkish dashboard | Planned |
+| 9 | [Professional Turkish dashboard](../architecture/dashboard.md) | **Done**, awaiting review. BIST pages tested on synthetic data only |
 | 10 | Prospective evaluation and paper-trading monitoring | Planned |
 
 The numbering was revised with Phase 6. Older commits may use the previous numbers.
@@ -38,9 +38,9 @@ The numbering was revised with Phase 6. Older commits may use the previous numbe
 - A Telegram bot of the user, if messages are wanted: [guide](../paper-trading/telegram.md).
 - Real announcements with labels from another person, to measure the classification.
 
-**Before Phase 9**
+**Before Phase 10**
 
-- Approval, and the choice of a dashboard library. Interface: `StockReport.to_dict()` and `--json`.
+- Approval, and a decision on what to observe: without BIST data, only the US portfolios can collect the 126 sessions.
 
 **Before anyone else receives signals**
 

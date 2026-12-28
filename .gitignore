@@ -66,6 +66,8 @@ node_modules/
 *.ckpt
 *.joblib
 *.onnx
+# Models from Google Colab, named <family>-<digest>.json
+/*-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].json
 # Local research data, experiment runs and caches
 /var/
 # Source files that the upstream rules above would leave out. Notebooks are kept without outputs.

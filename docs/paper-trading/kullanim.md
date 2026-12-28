@@ -4,6 +4,8 @@ Bot, günde bir kez, piyasa kapandıktan sonra çalışır: fiyatları alır, de
 
 **Gerçek para, gerçek emir ve aracı kurum bağlantısı yoktur.** Sonuçlar simülasyondur, yatırım tavsiyesi değildir.
 
+Komut yazmak istemiyorsanız [paneli](../panel/kullanim.md) kullanabilirsiniz; aynı kayıtlarla çalışır.
+
 Bütün komutlar proje klasöründe, PowerShell içinde yazılır. Python bilmeniz gerekmez.
 
 ## İlk deneme (internet ve veri gerekmez)

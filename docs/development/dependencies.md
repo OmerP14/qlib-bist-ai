@@ -4,6 +4,7 @@
 |---|---|
 | `requirements/bist.in` | Direct runtime dependencies |
 | `requirements/bist-dev.in` | Test and build tools |
+| `requirements/dashboard.in` | Streamlit and Plotly, for the dashboard only. Pinned to the versions in `bist.lock` |
 | `requirements/colab.in` | Versions that Google Colab provides, for testing the notebooks in a separate environment |
 | `requirements/*.lock` | Exact versions and SHA-256 hashes. Generated; do not edit |
 
@@ -25,7 +26,7 @@
 
 An eighth difference, `pyarrow`, was real: Qlib's `StaticDataLoader` needs it to read Parquet. It is now installed, below version 26: newer releases fail to import with NumPy 1.x, and neither `uv` nor `pip check` detects this because the package does not declare it.
 
-Optional upstream packages that are also absent: torch, tianshou, xgboost, catboost, plotly, arctic and python-socketio. Without them, 124 modules of `qlib` import normally and 48 do not. The 48 cover RL, PyTorch, LightGBM, XGBoost and CatBoost models, plots, the client/server mode, and two modules that are broken upstream (`qlib.contrib.online.online_model` and `operator`). None is imported by `qlib_bist`.
+Optional upstream packages that are also absent: torch, tianshou, xgboost, catboost, arctic and python-socketio. Without them, 124 modules of `qlib` import normally and 48 do not. The 48 cover RL, PyTorch, LightGBM, XGBoost and CatBoost models, plots, the client/server mode, and two modules that are broken upstream (`qlib.contrib.online.online_model` and `operator`). None is imported by `qlib_bist`. Plotly is installed for our dashboard, but Qlib's plots still fail, because they need matplotlib and an older Plotly.
 
 If this environment is used on Linux, recheck the `filelock` decision first.
 
@@ -37,6 +38,7 @@ Set `--exclude-newer` to about a week ago, so that a compromised release has tim
 $opts = "--universal","--python-version","3.12","--generate-hashes","--exclude-newer","2026-12-21","--default-index","https://pypi.org/simple","--no-header"
 uv pip compile @opts requirements/bist.in -o requirements/bist.lock
 uv pip compile @opts requirements/bist-dev.in -o requirements/bist-dev.lock
+uv pip compile @opts requirements/dashboard.in -o requirements/dashboard.lock
 ```
 
 Add `--upgrade` to move existing pins. Audit **before** installing:
@@ -44,7 +46,10 @@ Add `--upgrade` to move existing pins. Audit **before** installing:
 ```powershell
 uvx --python 3.12 pip-audit --disable-pip --require-hashes -r requirements/bist.lock
 uvx --python 3.12 pip-audit --disable-pip --require-hashes -r requirements/bist-dev.lock
+uvx --python 3.12 pip-audit --disable-pip --require-hashes -r requirements/dashboard.lock
 ```
+
+The last command reports CVE-2026-137940 in Pillow, which has no fix and is [blocked in the dashboard](../security/findings.md#dashboard). Anything else is new.
 
 Do not install a lock with an unresolved critical finding. Record any accepted finding in [security findings](../security/findings.md).
 

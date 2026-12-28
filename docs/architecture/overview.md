@@ -18,8 +18,10 @@ qlib_bist/            our extension
   news/               news sources, classification, storage              implemented, no KAP connection
   intelligence/       stock reports, Turkish commands for them           implemented
   notifications/      optional one-way Telegram messages                 implemented, off by default
-  portfolio/ dashboard/            placeholders
+  dashboard/          local Turkish pages in the browser                 implemented
+  portfolio/          placeholder
 bot.cmd               starts the Turkish command line on Windows
+panel.cmd             starts the dashboard on Windows
 notebooks/colab/      Colab notebooks in Turkish, Colab-only models
 qlib/                 upstream Microsoft Qlib
 requirements/         our locked environment
@@ -39,6 +41,8 @@ Market data -> Validation -> Features -> Models -> Signals -> Risk -> Paper trad
 
 `news`, `intelligence` and `notifications` read the bot's database and add their own tables. Trading code must not import them; only the entry points `__main__.py` and `demo.py` connect both sides. See [news and stock reports](../research/news.md).
 
+`dashboard` sits on top of everything and nothing depends on it; see [dashboard](dashboard.md).
+
 ## BIST first
 
 `config/defaults.py` holds the defaults: market BIST, universe BIST 100, 100,000 TRY, Turkish, balanced risk profile. US markets are secondary, with 10,000 USD. Differences between markets stay in `markets.py`, so the same code serves both. Texts that the application shows are Turkish; code, technical documents and command-line help are English.
@@ -47,7 +51,7 @@ Market data -> Validation -> Features -> Models -> Signals -> Risk -> Paper trad
 
 | Local | Google Colab, free plan |
 |---|---|
-| Data import and checks, inference, ranking, signals, risk, paper trading, later the dashboard and notifications | Feature calculation, training, walk-forward validation, evaluation, export |
+| Data import and checks, inference, ranking, signals, risk, paper trading, dashboard and notifications | Feature calculation, training, walk-forward validation, evaluation, export |
 | Holds keys and licensed data | Gets listed source files, and data only with permission for the cloud |
 
 - `colab/archives.py` packs 39 named files, never the repository. Data needs a permission. `bot.cmd colab-paketi` puts the archive and the master notebook into one folder.

@@ -18,7 +18,7 @@ RESTRICTED_IMPORTS = {
     "torch": set(),
     "yaml": set(),
     "ruamel": {"security/configs.py"},
-    "subprocess": {"config/tracking.py"},
+    "subprocess": {"config/tracking.py", "dashboard/process.py"},
     # Only reviewed providers may use the network.
     "socket": set(),
     "urllib": set(),

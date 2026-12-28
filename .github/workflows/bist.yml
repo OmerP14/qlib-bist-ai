@@ -35,7 +35,7 @@ jobs:
     - name: Install locked dependencies
       run: |
         python -m venv --without-pip .venv
-        python -m pip --python .venv install --require-hashes --only-binary :all: -r requirements/bist.lock -r requirements/bist-dev.lock
+        python -m pip --python .venv install --require-hashes --only-binary :all: -r requirements/bist.lock -r requirements/bist-dev.lock -r requirements/dashboard.lock
 
     - name: Build Qlib
       env:

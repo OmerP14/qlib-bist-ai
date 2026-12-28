@@ -12,7 +12,7 @@ import sys
 from dataclasses import asdict, replace
 from datetime import date
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 
@@ -53,19 +53,24 @@ def _registry(paths: RuntimePaths) -> ModelRegistry:
     return ModelRegistry(paths.models / "registry.jsonl")
 
 
-def _import(file: Path, sha256: str, paths: RuntimePaths) -> int:
+def check_file(file: Path, sha256: str) -> Tuple[FittedModel, Dict[str, Any]]:
+    """Read a model file from Google Colab and check it, without keeping it."""
     from .features import feature_config
 
     known = [*feature_config()[1], *(f"RANK_{n}" for n in SLOW), *(f"RELATIVE_{n}" for n in RELATIVE)]
-    model, description = import_model(file, sha256=sha256, known_inputs=known)
+    return import_model(file, sha256=sha256, known_inputs=known)
+
+
+def import_file(file: Path, sha256: str, paths: RuntimePaths) -> Dict[str, Any]:
+    """Check a model file, keep a copy and record it as unvalidated. Return what it says about itself."""
+    model, description = check_file(file, sha256)
     paths.models.mkdir(parents=True, exist_ok=True)
     registry = _registry(paths)
     with (paths.models / f"{model.version}.json").open("xb") as stream:  # an imported model is never replaced
         stream.write(file.read_bytes())
     if not registry.history(model.version):
         registry.record(model.version, Status.UNVALIDATED, f"imported; SHA-256 {sha256.strip().lower()}")
-    print(json.dumps({"model_version": model.version, "status": registry.status(model.version).value, **description}))
-    return 0
+    return {"model_version": model.version, "status": registry.status(model.version).value, **description}
 
 
 def _imported_model(version: str, horizon: int, market: str, panel: pd.DataFrame, paths: RuntimePaths) -> FittedModel:
@@ -102,7 +107,8 @@ def main(arguments: Optional[List[str]] = None, *, paths: RuntimePaths = Runtime
     imported.add_argument("--sha256", required=True, help="digest shown where the model was exported")
     options = parser.parse_args(arguments)
     if options.command == "import":
-        return _import(options.file, options.sha256, paths)
+        print(json.dumps(import_file(options.file, options.sha256, paths)))
+        return 0
 
     directory = paths.research / options.name
     directory.mkdir(parents=True, exist_ok=True)

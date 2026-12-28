@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def _locked():
     pins = {}
-    for name in ("bist.lock", "bist-dev.lock"):
+    for name in ("bist.lock", "bist-dev.lock", "dashboard.lock"):
         text = (ROOT / "requirements" / name).read_text(encoding="utf-8")
         for package, version, marker in re.findall(r"^([a-z0-9-]+)==([^\s;]+)(?: ;([^\\\n]*))?", text, re.M):
             if "win32" not in marker or sys.platform == "win32":

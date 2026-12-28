@@ -310,6 +310,9 @@ class Database:
             return
         if not empty:
             self.backup(self.path.with_name(f"{self.path.stem}-surum{version}-yedek.db"))
+        self._upgrade(version)
+
+    def _upgrade(self, version: int) -> None:
         for number in range(version, len(MIGRATIONS)):
             # The script and the new version number are saved together or not at all.
             script = f"BEGIN IMMEDIATE;\n{MIGRATIONS[number]}\nPRAGMA user_version = {number + 1};"
@@ -422,6 +425,44 @@ class Database:
         finally:
             copy.close()
         return target
+
+
+class ReadOnlyDatabase(Database):
+    """The portfolios for display. The file is never written, created or migrated.
+
+    A missing file looks like an empty database, and a file of an older version is
+    shown from an upgraded copy in memory.
+    """
+
+    def __init__(self, path: Path) -> None:
+        self.path = Path(path)
+        memory = sqlite3.connect(":memory:", isolation_level=None)
+        self._connection, version = memory, 0
+        try:
+            if self.path.is_file():
+                address = f"{self.path.resolve().as_uri()}?mode=ro"
+                self._connection = sqlite3.connect(address, uri=True, isolation_level=None, timeout=10)
+                version = self._scalar("PRAGMA user_version")
+                if self._scalar("PRAGMA application_id") != _APPLICATION_ID:
+                    raise DatabaseError(f"{self.path} bu programın veritabanı değil")
+                if version > len(MIGRATIONS):
+                    raise DatabaseError(f"{self.path} daha yeni bir program sürümüyle oluşturulmuş")
+                if version < len(MIGRATIONS):
+                    source, self._connection = self._connection, memory
+                    source.backup(memory)
+                    source.close()
+            if version < len(MIGRATIONS):
+                self._upgrade(version)
+            self._connection.execute("PRAGMA query_only = ON")
+            self._connection.row_factory = sqlite3.Row
+        except BaseException as error:
+            self._connection.close()
+            if isinstance(error, sqlite3.DatabaseError):
+                raise DatabaseError(f"{self.path} okunamadı: {error}") from error
+            raise
+        finally:
+            if self._connection is not memory:
+                memory.close()
 
 
 def restore(backup: Path, path: Path, now: datetime) -> Path:
