@@ -4,7 +4,7 @@ BIST-first research and paper-trading extension of Microsoft Qlib; US markets ar
 
 ## Phase boundary
 
-Phases 1 to 9 are implemented; the last one added the dashboard. **Do not start a later phase without the user's explicit approval.** Phases are in `docs/development/roadmap.md`. Empty `qlib_bist` subpackages are placeholders, not invitations to fill in.
+Phases 1 to 10 are implemented; the last one added operational readiness. The 126-session evaluation has not started. Remaining: permitted BIST data (application by the user), then import, training on real data and the user's approval to start the evaluation. **Do not start a later phase without the user's explicit approval.** Phases are in `docs/development/roadmap.md`. Empty `qlib_bist` subpackages are placeholders, not invitations to fill in.
 
 ## Commands
 
@@ -31,8 +31,9 @@ Run from the repository root. The default `python` on the development machine is
 - `qlib_bist.fundamentals` holds point-in-time company figures. See `docs/data/fundamentals.md`.
 - `qlib_bist.colab` packs uploads and runs inside the notebooks. Files in `archives.CODE` must work without Qlib, YAML and network clients.
 - `qlib_bist.paper_trading` runs the virtual portfolios. Raise `RULES_VERSION` with any change to decisions, orders or fills; add database changes as a new entry in `MIGRATIONS`. See `docs/research/paper-trading.md`.
+- `paper_trading.monitoring` starts the prospective evaluation and decides which sessions count; `readiness` judges data. Portfolios open only after `monitoring.start`, which needs the user's written approval; never bypass it. Synthetic and replayed sessions count 0.
 - `qlib_bist.news`, `intelligence` and `notifications` are optional and must never influence orders; trading code must not import them. Every item keeps `available_at`. See `docs/research/news.md`.
-- `qlib_bist.dashboard` (`panel.cmd`) shows what the other packages calculate; the core must not import it, Streamlit or Plotly. Pages read through `ReadOnlyDatabase`; everything that writes is in `actions.py`. Never mix demo and real data. See `docs/architecture/dashboard.md`.
+- `qlib_bist.dashboard` (`panel.cmd`, start menu in `menu.py`) shows what the other packages calculate; the core must not import it, Streamlit or Plotly. Pages read through `ReadOnlyDatabase`; everything that writes is in `actions.py`. Never mix demo and real data. See `docs/architecture/dashboard.md`.
 - `qlib_bist.config.defaults` holds the application defaults: BIST, TRY, Turkish.
 - `import qlib_bist` must have no side effects.
 - Details: `docs/architecture/overview.md`
@@ -41,12 +42,13 @@ Run from the repository root. The default `python` on the development machine is
 
 - Prefer extending Qlib from `qlib_bist/`. If a change to `qlib/` is unavoidable, keep it minimal and list it in `docs/architecture/overview.md`.
 - Do not change upstream dependency bounds in `pyproject.toml`; our environment is defined in `requirements/`.
-- Line length 120, type hints on public functions, English code and documentation. Texts shown to the user, the notebooks, `docs/colab/`, `docs/panel/`, `docs/paper-trading/` and `docs/data/bist-*.md` are Turkish.
+- Line length 120, type hints on public functions, English code and documentation. Texts shown to the user, the notebooks, `docs/baslangic.md`, `docs/colab/`, `docs/panel/`, `docs/paper-trading/` and `docs/data/bist-*.md` are Turkish.
 - Tests use synthetic data and must pass offline. Never present synthetic data or results as real.
 - Test years are used once. Never delete `evaluation.json` to try other settings; new ideas need new data or earlier validation years.
 - US results for 2021 to 2026 have been seen: any further use of that period is exploratory and must be labelled so.
+- Do not change the limits in `readiness.py` to let a data set pass. Market rules that change by date belong in `markets.py`.
 - Every model is UNVALIDATED until `governance.assess` is fully met. Do not change its thresholds after seeing a result.
-- Never say that the notebooks ran on Google Colab unless they did. Notebooks are committed without outputs.
+- The user confirmed one run of the master notebook on Google Colab, with synthetic data. Claim no other run on Colab unless it happened. Notebooks are committed without outputs.
 - Do not tune the rules in `news/classify.py` on the test part of `news/examples.py`. A change needs a new `RULES` name and new test sentences.
 - Split by time only, with a gap for overlapping labels. Fit every transformation on training rows only.
 - Report results next to the simple rules and single inputs, with uncertainty, and include negative results.

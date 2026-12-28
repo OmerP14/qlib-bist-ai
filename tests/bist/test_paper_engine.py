@@ -528,6 +528,10 @@ def test_time_alone_validates_nothing(bot, monkeypatch):
     for day in days:
         bot.cycle(day)
     (row,) = active_portfolios(bot.db)
+    invented = prospective(bot.db, row, bot.context(days[-1]), bot.folder)
+    assert invented["sessions"] == 0 and invented["processed"] == 129 and not invented["enough"]
+    assert "sayılmaz" in outlook(invented)
+    row = {**row, "is_synthetic": 0}  # the same record, as if the prices had been real
     result = prospective(bot.db, row, bot.context(days[-1]), bot.folder)
     assert result["enough"] and result["sessions"] == 129 and result["review_required"]
     assert bot.registry.status(row["model_version"]) is Status.UNVALIDATED and row["purpose"] == "RESEARCH"

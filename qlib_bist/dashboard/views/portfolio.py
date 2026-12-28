@@ -5,7 +5,7 @@ import streamlit as st
 from qlib_bist.paper_trading.reports import COST_NOTE, STATUS_TITLES, number
 
 from .. import charts, queries, ui
-from ..frame import Frame, unavailable
+from ..frame import Frame, no_portfolios
 from .overview import _reference
 
 _KINDS = {"ALIM": "alım", "SATIM": "satım", "NAKIT_HAK": "temettü veya hak", "BOLUNME": "bölünme"}
@@ -15,7 +15,7 @@ def show(f: Frame) -> None:
     ws = f.ws
     row = f.choose("portfolio")
     if row is None:
-        unavailable(f) if f.context is None else ui.empty("Henüz sanal portföy yok", "İlk döngü altı portföyü açar.")
+        no_portfolios(f, "portfolio")
         return
     curve = queries.equity(f.db, row["id"])
     if not len(curve):

@@ -5,17 +5,13 @@ import streamlit as st
 from qlib_bist.paper_trading.reports import number
 
 from .. import charts, queries, ui
-from ..frame import Frame, controls, unavailable
+from ..frame import Frame, controls, no_portfolios
 
 
 def show(f: Frame) -> None:
     ws = f.ws
     if not f.portfolios:
-        (
-            unavailable(f)
-            if f.context is None
-            else ui.empty("Henüz sanal portföy yok", "Veri hazır. İlk döngü çalışınca altı araştırma portföyü açılır.")
-        )
+        no_portfolios(f, "overview")
         st.header("Kontroller")
         controls(f, "overview")
         return

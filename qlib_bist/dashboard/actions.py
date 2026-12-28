@@ -4,13 +4,14 @@ import hashlib
 import re
 import secrets
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from qlib_bist.colab.archives import DataPermissionError, prepare_upload
 from qlib_bist.config.paths import REPOSITORY_ROOT
-from qlib_bist.data.importer import DESCRIPTION_FILE
+from qlib_bist.data.importer import DESCRIPTION_FILE, IMPORTABLE, csv_columns
 from qlib_bist.models.__main__ import check_file, import_file
 from qlib_bist.models.portable import MAX_FILE_BYTES
+from qlib_bist.models.trial import Trial, try_model
 from qlib_bist.news.companies import read_directory
 from qlib_bist.news.files import read_file
 from qlib_bist.news.store import save
@@ -20,6 +21,8 @@ from qlib_bist.paper_trading import scheduler
 from qlib_bist.paper_trading.demo import run_demo
 from qlib_bist.paper_trading.engine import ALL, create_portfolio, halt_all, market_clock, release_halt
 from qlib_bist.paper_trading.market import DATA_UNAVAILABLE
+from qlib_bist.paper_trading.monitoring import require_started, start, started
+from qlib_bist.paper_trading.readiness import Readiness, check_folder
 from qlib_bist.paper_trading.settings import load_settings, save_market
 from qlib_bist.paper_trading.strategies import BY_NAME
 from qlib_bist.paper_trading.updates import add_source, source_of, update
@@ -99,6 +102,44 @@ def data_folders(ws: Workspace) -> List[str]:
     return sorted(path.parent.name for path in root.glob(f"*/{DESCRIPTION_FILE}"))
 
 
+def judge_data(ws: Workspace, name: str) -> Tuple[Readiness, Dict[str, Any]]:
+    """Say what a folder in ``var/datasets`` is good enough for. Nothing is saved."""
+    _real(ws)
+    if name not in data_folders(ws):
+        raise ValueError("Bu klasör bulunamadı.")
+    return check_folder(resolve_inside(name, ws.base.root / "datasets"))
+
+
+def make_template(ws: Workspace) -> str:
+    """Write an empty data folder: column names without rows, so that no example can be taken for real data."""
+    _real(ws)
+    folder = ws.base.root / "datasets" / f"{ws.market.lower()}-verim"
+    if folder.exists():
+        raise ValueError(f"{folder} zaten var; dokunulmadı.")
+    folder.mkdir(parents=True)
+    for name in IMPORTABLE:
+        if name != "trading_calendar":
+            (folder / f"{name}.csv").write_text(",".join(csv_columns(name)) + "\n", encoding="utf-8")
+    (folder / DESCRIPTION_FILE).write_text(_DESCRIPTION.format(market=ws.market), encoding="utf-8")
+    return f"Boş şablon hazır: {folder}"
+
+
+def begin_monitoring(ws: Workspace, show: Show, phrase: str) -> None:
+    """Open the paper portfolios and start the count of prospective sessions."""
+    _real(ws)
+    _confirmed(phrase)
+    with ws.write() as db, scheduler.exclusive(ws.folder, "is"):
+        if started(db, ws.market):
+            raise ValueError("Bu pazarın izlemesi zaten başlatılmış.")
+        runner, now = ws.runner(db), ws.now()
+        context = runner.context(ws.market, now)
+        models = ws.folder / "modeller"
+        show("Veri denetleniyor ve modeller eğitiliyor.")
+        for message in start(db, runner.settings[ws.market], context, now, models=models, registry=runner.registry):
+            show(message)
+    show("İzleme başladı. Seansların sayılması için botu her gün çalışır durumda tutun.")
+
+
 def choose_data(ws: Workspace, name: str, show: Show) -> None:
     """Make a folder in ``var/datasets`` the source of its market and import it."""
     _real(ws)
@@ -113,9 +154,9 @@ def choose_data(ws: Workspace, name: str, show: Show) -> None:
         show(update(db, market_clock(market), ws.now(), ws.paths))
 
 
-def make_report(ws: Workspace, *, weekly: bool) -> Path:
+def make_report(ws: Workspace, *, kind: str = "gunluk") -> Path:
     with ws.write() as db:
-        return Path(ws.runner(db).report(ws.market, weekly=weekly))
+        return Path(ws.runner(db).report(ws.market, kind=kind))
 
 
 def back_up(ws: Workspace) -> str:
@@ -129,6 +170,24 @@ def make_demo(ws: Workspace, show: Show) -> None:
     """Build the demonstration again. Only its own folder is replaced."""
     with DEMO_LOCK:
         run_demo(ws.base, show, sessions=60)
+
+
+_DESCRIPTION = """# Verinin kimden, nasıl ve hangi izinle alındığını yazın. Boş bırakılan alanla içe aktarma yapılmaz.
+# Sütunların açıklaması: docs/data/import.md
+
+market = "{market}"
+provider = ""                      # veriyi yayımlayan kurum
+source = ""                        # dosyanın adı veya adresi
+retrieved_at = 2000-01-01T00:00:00+03:00  # aldığınız tarih ve saat
+authorisation = ""                 # saklama ve kullanma izninizin dayanağı
+redistribution_allowed = false
+is_synthetic = false
+
+# Dosyadaki ilk ve son gün. BIST için 2018 ile 2027, ABD için 2008 ile 2027 arası desteklenir.
+[builtin_calendar]
+start = 2018-01-02
+end = 2026-12-31
+"""
 
 
 # Risk
@@ -160,6 +219,7 @@ def new_version(ws: Workspace, strategy: str, phrase: str) -> str:
     _confirmed(phrase)
     chosen = BY_NAME[strategy]
     with ws.write() as db, scheduler.exclusive(ws.folder, "is"):
+        require_started(db, ws.market)
         runner, now = ws.runner(db), ws.now()
         create_portfolio(
             db,
@@ -225,6 +285,14 @@ def model_upload(ws: Workspace, content: bytes, sha256: str, *, keep: bool) -> D
         raise ValueError("Bu model daha önce içe aktarılmış.") from None
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def trial(ws: Workspace, version: str) -> Trial:
+    """Run an imported model on invented prices. Nothing is saved and no portfolio changes."""
+    _real(ws)
+    if version not in {path.stem for path in ws.base.models.glob("*.json")}:
+        raise ValueError("Bu model bulunamadı.")
+    return try_model(version, ws.base)
 
 
 def _temporary(ws: Workspace, content: bytes, suffix: str) -> Path:

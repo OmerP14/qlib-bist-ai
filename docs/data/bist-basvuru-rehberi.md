@@ -85,7 +85,7 @@ Portal sayfası 28.12.2026'da hata verdiği için bu üç nokta **doğrulanamad�
 
 ## 4. İzinli dosyayı içe aktarma
 
-1. [Şablon klasörünü](template/) `var\datasets\bist` olarak kopyalayın ve örnek satırları silin.
+1. Panelde **Ayarlar ve Sistem → Veri → Boş şablon klasörü oluştur** düğmesine basın; takvim satırları hazır gelir. Elle yapmak isterseniz [şablon klasörünü](template/) `var\datasets\bist` olarak kopyalayın ve örnek satırları silin.
 2. Dosyaları doldurun. CSV veya Parquet olabilir:
 
    | Dosya | İçerik | Zorunlu mu? |
@@ -93,7 +93,7 @@ Portal sayfası 28.12.2026'da hata verdiği için bu üç nokta **doğrulanamad�
    | `dataset.toml` | Kaynak, izin ve pazar bilgisi | Evet |
    | `instruments` | Hisse kodları ve geçerlilik tarihleri | Evet |
    | `daily_prices` | Düzeltilmemiş günlük fiyat ve hacim | Evet |
-   | `corporate_actions` | Temettü, bedelsiz, bölünme | Hayır, ama yokluğu yanlış zarar gösterir |
+   | `corporate_actions` | Temettü, bedelsiz, bölünme | Model eğitimi ve sanal izleme için evet |
    | `index_membership` | BIST 100 giriş ve çıkışları | Hayır, ama yokluğu sonuçları yanlı yapar |
    | `market_segments`, `price_limits` | Pazar ve fiyat sınırı | Hayır |
 
@@ -113,9 +113,10 @@ Portal sayfası 28.12.2026'da hata verdiği için bu üç nokta **doğrulanamad�
    THYAO,Ulaştırma
    ```
 
-6. Bota tanıtın:
+6. Önce denetleyin, sonra bota tanıtın:
 
    ```powershell
+   .\bot.cmd veri-kontrol var\datasets\bist
    .\bot.cmd veri-al var\datasets\bist
    .\bot.cmd durum
    ```

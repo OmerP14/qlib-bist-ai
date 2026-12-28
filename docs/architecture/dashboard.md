@@ -1,6 +1,6 @@
 # Dashboard
 
-A local Streamlit application in `qlib_bist/dashboard/`, started with `panel.cmd`. The user guide is [in Turkish](../panel/kullanim.md).
+A local Streamlit application in `qlib_bist/dashboard/`, started with `panel.cmd`, which offers a menu. The user guide is [in Turkish](../panel/kullanim.md).
 
 It displays what other packages have calculated and calls the functions behind `bot.cmd`. The core never imports it, so everything works without Streamlit; a test enforces this.
 
@@ -15,7 +15,8 @@ It displays what other packages have calculated and calls the functions behind `
 | `indicators.py`, `charts.py` | RSI, MACD and Plotly figures, for looking only |
 | `actions.py` | Everything a button can do, with all checks |
 | `jobs.py` | One slow job at a time; one-use tickets for confirmations |
-| `process.py` | Starts the bot as a separate program |
+| `process.py` | Starts the bot as a separate program, and the dashboard from the menu |
+| `menu.py` | The start menu. Starting and stopping the bot needs a typed `EVET` |
 | `ui.py`, `theme.py`, `frame.py` | Building blocks, colours, common parts of the pages |
 | `views/` | One file per page |
 
@@ -35,7 +36,11 @@ It displays what other packages have calculated and calls the functions behind `
 
 **Independent bot.** The start button runs the fixed command `python -m qlib_bist.paper_trading baslat` in a process of its own. The bot continues when the dashboard ends, and the dashboard finds it again through its lock.
 
-**No new figures.** Performance comes from `backtesting`, risk from `risk`, reports from `paper_trading.reports` and `intelligence`. Strategies keep a fixed order and are not ranked. Portfolios younger than 20 sessions get no yearly figures. Paper trading and past simulations are never in one table.
+**Data onboarding.** The data page lists the needed files, writes an empty template, judges a folder without saving anything, and imports it as a job with progress. The levels and limits are in `paper_trading/readiness.py`.
+
+**Trial of an imported model.** `models/trial.py` ranks invented shares with it. The page calls the result a synthetic trial; nothing is saved.
+
+**No new figures.** Performance comes from `backtesting` and `paper_trading.monitoring`, risk from `risk`, reports from `paper_trading.reports` and `intelligence`. Strategies keep a fixed order and are not ranked. Portfolios younger than 20 sessions get no yearly figures. Paper trading and past simulations are never in one table.
 
 ## Security
 

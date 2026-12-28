@@ -87,6 +87,10 @@ class MarketClock:
         """Return whether the next session is in another calendar week."""
         return self.after(session).isocalendar()[:2] != session.isocalendar()[:2]
 
+    def ends_month(self, session: date) -> bool:
+        """Return whether the next session is in another calendar month."""
+        return self.after(session).month != session.month
+
     def status(self, now: datetime) -> str:
         """Describe the state of the market in Turkish."""
         today = now.astimezone(self.zone).date()

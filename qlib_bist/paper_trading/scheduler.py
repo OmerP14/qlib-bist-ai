@@ -19,19 +19,21 @@ from qlib_bist.config.paths import RuntimePaths
 from qlib_bist.models.governance import ModelRegistry
 
 from .database import Database, stamp
-from .engine import market_clock, run_cycle, set_up
+from .engine import active_portfolios, market_clock, run_cycle, set_up
 from .market import DataUnavailable, MarketContext, load_context
+from .monitoring import NOT_STARTED, started
 from .reports import FileSink, ReportSink, build_report
 from .settings import MarketSettings
 from .updates import source_of, update
 
 _LOG = logging.getLogger(__name__)
-JOBS = ("veri", "dongu", "rapor", "haftalik")
+JOBS = ("veri", "dongu", "rapor", "haftalik", "aylik")
 JOB_TITLES = {
     "veri": "veri güncelleme",
     "dongu": "sinyal, emir ve değerleme",
     "rapor": "günlük rapor",
     "haftalik": "haftalık rapor",
+    "aylik": "aylık rapor",
 }
 RETRY_AFTER = timedelta(minutes=30)
 MAX_ATTEMPTS = 8  # per job and session, to protect the free daily quota
@@ -140,6 +142,8 @@ class Runner:
         for job in JOBS:
             if job == "haftalik" and not clock.ends_week(session):
                 continue
+            if job == "aylik" and not clock.ends_month(session):
+                continue
             if not self._due(job, market, session, now, manual):
                 if self._job(job, market, session)["status"] != "TAMAMLANDI" and job != "veri":  # type: ignore[index]
                     break
@@ -171,19 +175,21 @@ class Runner:
     def _dongu(self, market: str, session: date) -> tuple:
         now = self._now()  # updating can take a while; orders need the time at which they are really made
         context = self.context(market, now)
-        opened = set_up(
-            self.db, self.settings[market], context, now, models=self.folder / "modeller", registry=self.registry
-        )
-        for text in opened:
-            _LOG.info(text)
+        if started(self.db, market):  # opens portfolios that lacked data at the start; never the first ones
+            for text in set_up(
+                self.db, self.settings[market], context, now, models=self.folder / "modeller", registry=self.registry
+            ):
+                _LOG.info(text)
+        elif not active_portfolios(self.db, market):
+            raise DataUnavailable(NOT_STARTED.format(market=market))
         result = run_cycle(self.db, context, self._now(), models=self.folder / "modeller", registry=self.registry)
         text = f"{result.processed} portföy seansı işlendi, {result.orders} emir değerlendirildi."
         if result.waiting:
             return "BEKLIYOR", f"{text} Bekleniyor: {' '.join(result.waiting)}"
         return "TAMAMLANDI", text
 
-    def report(self, market: str, *, weekly: bool = False) -> str:
-        """Write a report of the current state."""
+    def report(self, market: str, *, kind: str = "gunluk") -> str:
+        """Write a report of the current state. ``kind`` is ``gunluk``, ``haftalik`` or ``aylik``."""
         now = self._now()
         try:
             context: Optional[MarketContext] = self.context(market, now)
@@ -191,7 +197,7 @@ class Runner:
             context = None
         return self.sink.deliver(
             build_report(
-                self.db, market_clock(market), now, context=context, weekly=weekly, models=self.folder / "modeller"
+                self.db, market_clock(market), now, context=context, kind=kind, models=self.folder / "modeller"
             )
         )
 
@@ -205,7 +211,10 @@ class Runner:
         return "TAMAMLANDI", self.report(market)
 
     def _haftalik(self, market: str, session: date) -> tuple:
-        return "TAMAMLANDI", self.report(market, weekly=True)
+        return "TAMAMLANDI", self.report(market, kind="haftalik")
+
+    def _aylik(self, market: str, session: date) -> tuple:
+        return "TAMAMLANDI", self.report(market, kind="aylik")
 
     def run_once(self, *, manual: bool = False, markets: Optional[List[str]] = None) -> List[str]:
         """Run everything that is due, the primary market first."""

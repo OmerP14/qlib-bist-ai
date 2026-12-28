@@ -1,4 +1,4 @@
-"""Starts the dashboard on this computer only: ``panel.cmd`` or ``panel.cmd demo``."""
+"""Starts the dashboard on this computer only: ``panel.cmd bist`` or ``panel.cmd demo``; ``menu`` offers a choice."""
 
 import argparse
 import os
@@ -53,6 +53,10 @@ def command(port: int, *, browser: bool = True) -> List[str]:
 
 
 def main(arguments: Optional[List[str]] = None) -> int:
+    if (sys.argv[1:] if arguments is None else arguments) == ["menu"]:
+        from .menu import run_menu
+
+        return run_menu()
     parser = argparse.ArgumentParser(prog="panel", description=f"{NAME}: yalnızca bu bilgisayarda çalışan panel.")
     parser.add_argument("mod", nargs="?", choices=["bist", "demo", "abd"], default="bist", help="açılış modu")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)

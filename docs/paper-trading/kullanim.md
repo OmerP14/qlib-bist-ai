@@ -6,6 +6,8 @@ Bot, günde bir kez, piyasa kapandıktan sonra çalışır: fiyatları alır, de
 
 Komut yazmak istemiyorsanız [paneli](../panel/kullanim.md) kullanabilirsiniz; aynı kayıtlarla çalışır.
 
+Yeni başlıyorsanız önce [başlangıç rehberi](../baslangic.md).
+
 Bütün komutlar proje klasöründe, PowerShell içinde yazılır. Python bilmeniz gerekmez.
 
 ## İlk deneme (internet ve veri gerekmez)
@@ -28,6 +30,21 @@ Demo uydurma fiyatlar kullanır. Kazanç veya kayıp görmeniz hiçbir şey ifad
 ```
 
 Sektörü bilinmeyen hisse alınmaz. Sektörler `var\paper\sektorler-US.csv` ve `var\paper\sektorler-BIST.csv` dosyalarından okunur (`instrument_id,sector`).
+
+Bir klasörü içe aktarmadan denetlemek için: `.\bot.cmd veri-kontrol KLASOR`.
+
+## İzlemeyi başlatma
+
+Veri gelince portföyler **kendiliğinden açılmaz**. Siz başlatırsınız:
+
+```powershell
+.\bot.cmd izlemeyi-baslat BIST
+```
+
+Komut veriyi denetler ve `ONAYLIYORUM` ister. Şunlardan biri eksikse başlamaz: gerçek ve güncel veri, 20 hisse, 1023 seans, kurumsal işlemler, hisselerin %80'inin sektörü. Onaydan sonra altı portföy açılır ve 126 seanslık sayaç işler.
+
+- Yalnızca ertesi açılıştan önce işlenen gerçek seanslar sayılır. Kaçırılan seans ayrıca gösterilir.
+- Demo ve geçmiş veri tekrarları hiç sayılmaz.
 
 ## Günlük kullanım
 
@@ -70,7 +87,7 @@ Durdurmak için `Ctrl+C` veya başka bir pencerede:
 | Strateji sürümleri ve model durumu | `.\bot.cmd modeller` |
 | Uzun dönem izleme sonuçları | `.\bot.cmd degerlendirme` |
 | Günlük rapor | `.\bot.cmd rapor` |
-| Haftalık rapor | `.\bot.cmd rapor --haftalik` |
+| Haftalık, aylık rapor | `.\bot.cmd rapor --haftalik`, `.\bot.cmd rapor --aylik` |
 | Veriyi şimdi güncelle | `.\bot.cmd veri-guncelle` |
 | Kayıtları denetle | `.\bot.cmd dogrula` |
 | Yedek al | `.\bot.cmd yedekle` |

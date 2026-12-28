@@ -21,7 +21,7 @@ qlib_bist/            our extension
   dashboard/          local Turkish pages in the browser                 implemented
   portfolio/          placeholder
 bot.cmd               starts the Turkish command line on Windows
-panel.cmd             starts the dashboard on Windows
+panel.cmd             start menu and dashboard on Windows
 notebooks/colab/      Colab notebooks in Turkish, Colab-only models
 qlib/                 upstream Microsoft Qlib
 requirements/         our locked environment

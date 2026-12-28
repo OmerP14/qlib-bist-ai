@@ -11,6 +11,8 @@
 | `execution.py` | Fill of one order at the open |
 | `engine.py` | The cycle, halts, portfolio versions |
 | `database.py` | SQLite schema, transactions, migrations, backup |
+| `readiness.py` | What a data set is good enough for |
+| `monitoring.py` | Start of the evaluation, sessions that count, ratios, reliability of the jobs |
 | `scheduler.py` | Jobs, locks, retries, recovery |
 | `reports.py` | Structured reports; `ReportSink` is the interface for later channels |
 | `demo.py`, `__main__.py` | Offline demo and Turkish command line |
@@ -52,13 +54,21 @@ The equally weighted portfolios hold the 25 most traded shares rather than all, 
 
 ## Prospective evaluation
 
-The evaluation starts with the first session after a version is created. `degerlendirme` and every report show, for each version (the command also for closed ones):
+**The user starts it.** Data alone open no portfolio. `izlemeyi-baslat`, or the button in the dashboard, asks for a written approval and refuses data that are synthetic, out of date, incomplete or below the training level of `readiness.py`. The approval is stored per market in the database and in the audit log.
+
+**What counts.** A session counts towards the 126 if real prices were processed before the next session opened. A session caught up later is valued but not traded, and shown as missed. So is one that nobody processed. The demo and any replay count 0.
+
+The evaluation begins with the first session after a version is created. `degerlendirme` and every report show, for each version (the command also for closed ones):
 
 - sessions so far out of the required 126
+- missed sessions
 - return after costs, benchmark, largest drawdown, costs
+- volatility, Sharpe and Sortino ratio, from 20 sessions on, with a risk-free rate of 0
 - approximate 95% interval of the yearly difference to the benchmark, from 20 sessions on. It ignores dependence between days and is a rough guide
 - data problems, risk warnings and rejected orders
 - for models: rank correlation of decisions whose 20 sessions are over, and drift. Drift is the largest population stability index of an input, last 60 sessions against training; the limit of 0.25 comes from [governance](governance.md)
+
+Reports are written every day, week and month, and state how many of the daily jobs were completed, repeated or failed.
 
 **Time alone validates nothing.** No code path promotes a model. `VALIDATED` needs every requirement in `governance.assess`, a recorded reason, and for a portfolio also a written review, which goes into the audit log. Valuations, signals and fills cannot be changed or deleted, so the history of a version survives its replacement.
 

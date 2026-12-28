@@ -12,7 +12,7 @@ import sys
 from dataclasses import asdict, replace
 from datetime import date
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
 
@@ -73,13 +73,17 @@ def import_file(file: Path, sha256: str, paths: RuntimePaths) -> Dict[str, Any]:
     return {"model_version": model.version, "status": registry.status(model.version).value, **description}
 
 
-def _imported_model(version: str, horizon: int, market: str, panel: pd.DataFrame, paths: RuntimePaths) -> FittedModel:
+def load_imported(version: str, paths: RuntimePaths, *, known_inputs: Sequence[str]) -> Tuple[FittedModel, Dict]:
     """Load a model again with the digest recorded when it was imported."""
     entries = [e["reason"] for e in _registry(paths).history(version) if e["reason"].startswith("imported; SHA-256 ")]
     if not entries:
         raise ValueError(f"{version} was not imported")
     path = paths.models / f"{version}.json"
-    model, about = import_model(path, sha256=entries[0].rsplit(" ", 1)[1], known_inputs=input_names(panel))
+    return import_model(path, sha256=entries[0].rsplit(" ", 1)[1], known_inputs=known_inputs)
+
+
+def _imported_model(version: str, horizon: int, market: str, panel: pd.DataFrame, paths: RuntimePaths) -> FittedModel:
+    model, about = load_imported(version, paths, known_inputs=input_names(panel))
     if (about["market"], about["horizon"]) != (market, horizon):
         raise ValueError(f"{version} was trained for {about['market']} and {about['horizon']} sessions")
     return model
@@ -105,9 +109,20 @@ def main(arguments: Optional[List[str]] = None, *, paths: RuntimePaths = Runtime
     imported = commands.add_parser("import", help="check a model file from Google Colab and keep a copy")
     imported.add_argument("file", type=Path)
     imported.add_argument("--sha256", required=True, help="digest shown where the model was exported")
+    tried = commands.add_parser("try", help="rank invented shares with an imported model, to see that it works here")
+    tried.add_argument("version")
     options = parser.parse_args(arguments)
     if options.command == "import":
         print(json.dumps(import_file(options.file, options.sha256, paths)))
+        return 0
+    if options.command == "try":
+        from .trial import try_model
+
+        trial = try_model(options.version, paths)
+        print(json.dumps(trial.description))
+        print(f"SYNTHETIC prices after {trial.session}, {trial.inputs} inputs. The ranking means nothing.")
+        for signal in trial.signals[:5]:
+            print(f"{signal.rank:3} {signal.symbol} {signal.predicted_return:+.5f} {signal.model_status}")
         return 0
 
     directory = paths.research / options.name

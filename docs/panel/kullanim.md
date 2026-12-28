@@ -1,6 +1,6 @@
 # Panel: kullanım rehberi
 
-Panel, botun ve araştırma araçlarının tarayıcıda açılan ekranıdır. Yalnızca bu bilgisayarda çalışır.
+Panel, botun ve araştırma araçlarının tarayıcıda açılan ekranıdır. Yalnızca bu bilgisayarda çalışır. İlk kez kullanıyorsanız [başlangıç rehberi](../baslangic.md) ile başlayın.
 
 **Gerçek para, gerçek emir ve aracı kurum bağlantısı yoktur.** Rakamlar simülasyondur, yatırım tavsiyesi değildir.
 
@@ -18,11 +18,12 @@ Yönetici izni gerekmez. Komut yalnızca `.venv` klasörünü değiştirir.
 
 | Komut | Açılış ekranı |
 |---|---|
-| `.\panel.cmd` | BIST gerçek veri |
+| `.\panel.cmd` | Seçenekli menü: panel, demo, durum, Colab paketi, bot |
+| `.\panel.cmd bist` | BIST gerçek veri |
 | `.\panel.cmd demo` | Sentetik demo |
 | `.\panel.cmd abd` | ABD izinli veri |
 
-Tarayıcı kendiliğinden açılır. Açılmazsa adres: `http://127.0.0.1:8501`. Bu port doluysa başka bir tane seçin: `.\panel.cmd --port 8600`.
+Tarayıcı kendiliğinden açılır. Açılmazsa adres: `http://127.0.0.1:8501`. Bu port doluysa başka bir tane seçin: `.\panel.cmd bist --port 8600`.
 
 Kapatmak için komut penceresinde `Ctrl+C` tuşlarına basın. Panel açılırken hiçbir işlem başlatmaz; kapanınca da çalışan botu durdurmaz.
 
@@ -75,15 +76,17 @@ Düğmeler **Genel Bakış** ve **Ayarlar ve Sistem** sayfalarındadır.
 - **Botu durdur:** Süren iş biter, sonra bot kapanır. Bu en çok bir dakika sürer.
 - **Döngüyü çalıştır:** Zamanı gelmiş günlük işleri bir kez yapar. Bot çalışıyorsa gerekmez. Biten bir seans ikinci kez işlenmez.
 - **Veriyi güncelle:** Yalnızca kayıtlı, izinli kaynaktan alır.
-- **Rapor üret:** Günlük raporu yazar; sonra indirebilirsiniz.
+- **Rapor üret:** Seçtiğiniz günlük, haftalık veya aylık raporu yazar; sonra indirebilirsiniz.
+- **Sanal izlemeyi başlat:** Veri varken ve portföyler yokken görünür. Veri yetersizse kapalıdır ve nedenleri yazar. `ONAYLIYORUM` ister.
 
 Botu komutla yönetmek isterseniz: [bot rehberi](../paper-trading/kullanim.md).
 
 ## BIST verisi içe aktarma
 
 1. İzin alın: [başvuru rehberi](../data/bist-basvuru-rehberi.md).
-2. Dosyaları aynı rehberin 4. bölümündeki gibi hazırlayın ve klasörü `var\datasets` içine koyun.
-3. **Ayarlar ve Sistem → Veri** sekmesinde klasörü seçin ve **Klasörü kaynak yap ve içe aktar** düğmesine basın.
+2. **Ayarlar ve Sistem → Veri** sekmesinde **Boş şablon klasörü oluştur** düğmesine basın ve dosyaları doldurun. Gerekli dosyalar ve sütunlar aynı sayfada listelenir.
+3. **Klasörü denetle** ile verinin neye yettiğini görün: teknik gösterim, model eğitimi veya güvenilir araştırma. Bu adım hiçbir şey kaydetmez.
+4. **Klasörü kaynak yap ve içe aktar** düğmesine basın. İlerleme sayfanın üstünde görünür.
 
 Panel başka bir klasörü kabul etmez. Hatalı satırlar düzeltilmez; nedeniyle birlikte dışarıda bırakılır.
 
@@ -98,6 +101,7 @@ Panel başka bir klasörü kabul etmez. Hatalı satırlar düzeltilmez; nedeniyl
 - `.pkl`, `.pt` ve `.pth` dosyaları kabul edilmez.
 - Gerçek veri, bulutta işleme izni yazılmadan paketlenmez. Twelve Data verisi hiçbir durumda paketlenmez.
 - İçe aktarılan model `UNVALIDATED` olur ve sanal portföyleri değiştirmez.
+- **Modeller → Sentetik veriyle dene**, modelin bu bilgisayarda çalıştığını uydurma fiyatlarla gösterir. Sıralamanın anlamı yoktur ve kaydedilmez.
 
 ## Risk yönetimi
 
@@ -120,7 +124,7 @@ Kapalı gelir. Açmak için [Telegram rehberini](../paper-trading/telegram.md) i
 |---|---|
 | `Panel paketleri kurulu degil` | Yukarıdaki kurulum komutunu çalıştırın |
 | `Panel zaten açık` | Açık olan pencereyi kullanın veya onu `Ctrl+C` ile kapatın |
-| `Port 8501 is not available` | `.\panel.cmd --port 8600` |
+| `Port 8501 is not available` | `.\panel.cmd bist --port 8600` |
 | Bütün sayfalarda `DATA_UNAVAILABLE` | Beklenen durum: BIST verisi henüz yok. Demoya geçebilirsiniz |
 | Düğmeler gri | Bot çalışıyor ya da başka bir iş sürüyor. İş bitince açılır |
 | `Beklenmeyen hata` | Ayrıntı, panelin açıldığı komut penceresindedir |

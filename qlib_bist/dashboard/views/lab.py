@@ -8,11 +8,11 @@ import streamlit as st
 
 from qlib_bist.config.paths import REPOSITORY_ROOT
 from qlib_bist.models.governance import Requirements
-from qlib_bist.paper_trading.reports import outlook
+from qlib_bist.paper_trading.reports import jobs_text, number, outlook, percent
 from qlib_bist.paper_trading.strategies import HORIZON
 
 from .. import actions, queries, ui
-from ..frame import Frame
+from ..frame import Frame, no_portfolios
 
 COLAB = "https://colab.research.google.com/"
 _FAMILIES = {"random_forest": "Rastgele Orman", "ridge": "Ridge regresyonu", "linear": "Doğrusal regresyon"}
@@ -64,6 +64,8 @@ def _models(f: Frame) -> None:
         key="models",
         nothing="Bu modda kayıtlı model yok. Modeller, veri geldikten sonra ilk döngüde eğitilir.",
     )
+    if not f.ws.demo:
+        _trial(f)
     st.header("Ölçülen kalite")
     tests = [] if f.ws.demo else queries.evaluations(f.ws.base, f.ws.currency)
     if not tests:
@@ -85,9 +87,49 @@ def _models(f: Frame) -> None:
         st.caption("Bu dönem daha önce görüldü; rakamlar keşif amaçlıdır ve bir modeli doğrulamaz.")
 
 
-def _three(value: Any) -> str:
-    from qlib_bist.paper_trading.reports import number
+def _trial(f: Frame) -> None:
+    """Let the user see that an imported model works on this computer."""
+    versions = [entry["model_version"] for entry in queries.imported_models(f.ws.base)]
+    if not versions:
+        return
+    st.header("Colab modelini yerelde dene")
+    st.caption(
+        "Model, bu bilgisayarda üretilen uydurma fiyatlarla çalıştırılır. Yalnızca dosyanın burada çalıştığını gösterir; "
+        "sıralamanın hiçbir anlamı yoktur, kaydedilmez ve portföylere ulaşmaz."
+    )
+    version = st.selectbox("Model", versions)
+    if st.button("Sentetik veriyle dene", icon=":material/experiment:"):
+        try:
+            with st.spinner("Uydurma fiyatlar hazırlanıyor ve model çalışıyor"):
+                st.session_state["trial"] = actions.trial(f.ws, version)
+        except Exception as problem:
+            st.session_state.pop("trial", None)
+            ui.error(f.ws, problem)
+    trial = st.session_state.get("trial")
+    if trial is None or trial.description["model_version"] != version:
+        return
+    st.warning(
+        "SENTETİK DENEME. Aşağıdaki şirketler ve sayılar uydurmadır; gerçek BIST tahmini değildir.",
+        icon=":material/science:",
+    )
+    st.text(
+        f"Model yüklendi ve çalıştı: {trial.inputs} girdi, {len(trial.signals)} uydurma hisse, "
+        f"{queries.day(trial.session)} seansı. Durum: {trial.description['status']}"
+    )
+    rows = [{"rank": s.rank, "symbol": s.symbol, "value": s.predicted_return} for s in trial.signals]
+    ui.table(
+        pd.DataFrame(rows),
+        {"rank": ("Sıra", ui.WHOLE), "symbol": ("Uydurma hisse", None), "value": ("Model çıktısı", _four)},
+        key="trial",
+        height=240,
+    )
 
+
+def _four(value: Any) -> str:
+    return number(value, 4)
+
+
+def _three(value: Any) -> str:
     return "–" if pd.isna(value) else number(value, 3)
 
 
@@ -96,12 +138,29 @@ def _progress(f: Frame) -> None:
     if f.ws.demo:
         st.caption("Demodaki seanslar uydurmadır ve gerçek izlemeye sayılmaz.")
     if not f.report["portfolios"]:
-        ui.empty(f"İzleme başlamadı: 0 / {needed} seans", "Sayaç, izinli veriyle açılan ilk portföyle başlar.")
+        ui.empty(
+            f"İzleme başlamadı: 0 / {needed} seans",
+            "Sayaç, gerçek ve yeterli veri geldikten sonra sizin yazılı onayınızla başlar.",
+        )
+        if f.context is not None:
+            no_portfolios(f, "lab")
+    if f.report["reliability"] and f.report["reliability"]["jobs"]:
+        st.text(jobs_text(f.report["reliability"]))
     for entry in f.report["portfolios"]:
-        done = entry["prospective"]["sessions"]
+        result = entry["prospective"]
+        done = result["sessions"]
         st.progress(min(1.0, done / needed), text=ui.plain(f"{entry['title']}: {done} / {needed} seans"))
         with st.expander("Ayrıntı"):
-            st.text(outlook(entry["prospective"]))
+            missed = ", ".join(map(queries.day, result["missed_days"]))
+            ui.strip(
+                [
+                    ("Kaçırılan seans", str(result["missed_sessions"]), missed[:60], "small"),
+                    ("Oynaklık (yıllık)", percent(result["volatility"], 1), "net getiriden", "small"),
+                    ("Sharpe", number(result["sharpe"]), "risksiz faiz 0", "small"),
+                    ("Sortino", number(result["sortino"]), "risksiz faiz 0", "small"),
+                ]
+            )
+            st.text(outlook(result))
     st.caption("Süre dolsa da onay otomatik değildir. Başka şartlar ve bir kişinin yazılı incelemesi de gerekir.")
 
 

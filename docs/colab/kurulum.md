@@ -2,7 +2,13 @@
 
 Colab, Google'ın tarayıcıda çalışan ücretsiz Python ortamıdır. Bu projede yalnızca **model araştırması** için kullanılır. Ücretli plan gerekmez.
 
-> **Test durumu:** On defter, 28.12.2026'da Colab'ın yayımladığı paket sürümleriyle **yerel bir Windows ortamında**, sentetik veriyle baştan sona çalıştırıldı. **Gerçek Google Colab'da henüz çalıştırılmadı.** Dosya yükleme ve indirme pencereleri ile dizi modelleri (LSTM, GRU, Transformer) ve 08. defterdeki hazır dil modelleri hiç denenmedi.
+> **Test durumu:**
+>
+> - Ana defter **gerçek Google Colab'da** kullanıcı tarafından çalıştırıldı: on adım tamamlandı, sentetik veriyle bir Rastgele Orman eğitildi ve JSON olarak indirildi. Bu bilgi kullanıcının beyanıdır.
+> - İnen dosya bu bilgisayarda, Colab ekranındaki SHA-256 özetiyle içe aktarıldı ve uydurma fiyatlarla çalıştı (28.12.2026, `random_forest-0da1d38f5f58`).
+> - Dokuz ayrı defter yalnızca **yerel** bir ortamda, Colab'ın paket sürümleriyle denendi. Dizi modelleri (LSTM, GRU, Transformer) ve 08. defterdeki hazır dil modelleri hiç çalıştırılmadı.
+>
+> Sentetik eğitim yalnızca yolun çalıştığını gösterir; **tahmin gücü göstermez**.
 
 ## Ne nerede çalışır?
 
@@ -14,6 +20,23 @@ Colab, Google'ın tarayıcıda çalışan ücretsiz Python ortamıdır. Bu proje
 | API anahtarları ve gerçek veriler | Güvenli model dosyası üretme |
 
 Colab sürekli çalışan bir sunucu değildir: oturum boşta kalınca kapanır, ücretsiz planda en çok 12 saat sürer ve GPU garanti edilmez. Oturum kapanınca makinedeki dosyalar silinir.
+
+## Bütün yol, on adımda
+
+| Adım | Nerede? | Nasıl? |
+|---|---|---|
+| 1. İzinli BIST verisini hazırla | Bilgisayar | Panel → Ayarlar ve Sistem → Veri, **Klasörü denetle** |
+| 2. Paketi hazırla | Bilgisayar | `.\bot.cmd colab-paketi`; gerçek veri için [bulut izni](#gerçek-veri) gerekir |
+| 3. Temel modelleri eğit | Colab | Ana defter, adım 1 ile 5 arası |
+| 4. İleri yürüyen doğrulama | Colab | Model yalnızca kendinden sonraki yıllarda sınanır; test yılları bir kez kullanılır |
+| 5. Klasik kurallarla karşılaştır | Colab | Al ve tut, eşit ağırlık, momentum, hareketli ortalama aynı tabloda |
+| 6. Maliyetler | Colab | Komisyon, kayma ve takas süresi düşülmüş sonuçlar |
+| 7. Güvenli dosya | Colab | Son adım JSON dosyasını ve SHA-256 özetini verir; **özeti ekrandan kopyalayın** |
+| 8. İçe aktar | Bilgisayar | [Modeli bilgisayara alma](#modeli-bilgisayara-alma) |
+| 9. Araştırma sinyali | Bilgisayar | `signals` komutu; sentetik deneme için panelde **Sentetik veriyle dene** |
+| 10. İleriye dönük izleme | Bilgisayar | [Sanal izleme](../paper-trading/kullanim.md): 126 seans, sizin onayınızla başlar |
+
+GPU'nun bulunması gelişmiş modelleri açmak için neden değildir: önce temel modellerin gerçek ve yeterli veride işe yaradığı görülmelidir. Daha önce sonucuna bakılmış yıllara göre ayar yapmayın. İçe aktarılan model sanal portföylere girmez; onlar kendi modellerini eğitir.
 
 ## En kısa yol: ana defter
 
@@ -75,7 +98,7 @@ Veri tek paketin içine girer; ana defterde `VERI` alanını `paketteki` yapın.
 - İzin beyanı olmadan gerçek veri paketlenmez. Beyanınızın doğruluğunu yazılım denetleyemez.
 - **Twelve Data verisi her durumda reddedilir.** Koşulları üçüncü taraf bulut hizmetlerinden söz etmiyor. Yazılı izin alırsanız bu kural yeniden değerlendirilir.
 - Ayrı defterlerde komutun yazdığı SHA-256 değerini `VERI_SHA256` alanına yapıştırın.
-- Ana defter, az sayıda hisse veya kısa dönem içeren veride model eğitmez; gelişmiş modelleri ancak geniş ve endeks üyeliği bilinen veride önerir.
+- Ana defter, az sayıda hisse, kısa dönem içeren veya kurumsal işlemleri eksik gerçek veride model eğitmez; gelişmiş modelleri ancak geniş ve endeks üyeliği bilinen veride önerir.
 
 ## Modeli bilgisayara alma
 

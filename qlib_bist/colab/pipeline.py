@@ -111,6 +111,8 @@ def adequacy(data: MarketData, panel: pd.DataFrame, horizon: int) -> Adequacy:
     reasons = []
     if shares < MIN_SHARES or days < MIN_SESSIONS:
         reasons.append(f"{shares} hisse ve {days} gün var; en az {MIN_SHARES} hisse ve {MIN_SESSIONS} gün gerekli.")
+    if not data.is_synthetic and not data.corporate_actions.num_rows:
+        reasons.append("Kurumsal işlem kaydı yok; bölünmeler zarar gibi görünür, model eğitilmez.")
     basic = not reasons
     if data.is_synthetic:
         reasons.append("Sentetik veride öğrenilecek bir şey yok; gelişmiş modeller kapalı.")

@@ -1,4 +1,4 @@
-"""Daily and weekly reports in Turkish.
+"""Daily, weekly and monthly reports in Turkish.
 
 ``build_report`` returns plain data, so that a dashboard or a message service can
 show the same content later; both would implement ``ReportSink``. For now reports
@@ -19,6 +19,7 @@ from .clock import MarketClock
 from .database import Database, stamp
 from .engine import ALL, active_portfolios
 from .market import DATA_UNAVAILABLE, MarketContext
+from .monitoring import attendance, reliability, risk_adjusted, running_since
 from .strategies import BY_NAME, HORIZON, model_drift
 
 STATUS_TITLES = {
@@ -28,6 +29,11 @@ STATUS_TITLES = {
     "KISMEN": "kısmen gerçekleşti",
     "GERCEKLESMEDI": "gerçekleşmedi",
     "IPTAL": "iptal edildi",
+}
+KINDS = {
+    "gunluk": ("Günlük rapor", "Günün"),
+    "haftalik": ("Haftalık rapor", "Haftanın"),
+    "aylik": ("Aylık rapor", "Ayın"),
 }
 DISCLAIMER = (
     "Bu rapor sanal parayla yapılan bir simülasyondur. Gerçek para, gerçek emir ve gerçek kazanç yoktur; "
@@ -44,7 +50,7 @@ RISK_NOTE = (
 class Report:
     """Content of one report. Amounts are in the currency of the market; currencies are never added up."""
 
-    kind: str  # "gunluk" or "haftalik"
+    kind: str  # a key of ``KINDS``
     market: str
     currency: str
     session: Optional[str]
@@ -57,6 +63,7 @@ class Report:
     halts: List[str]
     data_events: List[str]
     portfolios: List[Dict[str, Any]] = field(default_factory=list)
+    reliability: Optional[Dict[str, int]] = None  # of the daily jobs since the oldest portfolio began
 
     def to_dict(self) -> Dict[str, Any]:
         return {**asdict(self), "disclaimer": DISCLAIMER, "notes": [COST_NOTE, RISK_NOTE]}
@@ -99,11 +106,17 @@ def _count(db: Database, query: str, values: List[Any]) -> int:
 
 
 def prospective(
-    db: Database, row: Dict[str, Any], context: Optional[MarketContext], models: Optional[Path] = None
+    db: Database,
+    row: Dict[str, Any],
+    context: Optional[MarketContext],
+    models: Optional[Path] = None,
+    *,
+    now: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """Summarise what happened after the strategy version was frozen.
 
-    This is evidence for a person. It never changes the status of a model.
+    This is evidence for a person. It never changes the status of a model. ``now`` reveals sessions
+    that nobody has processed yet; see ``monitoring.attendance``.
     """
     values = db.rows(
         "SELECT session, value, benchmark FROM valuations WHERE portfolio_id = ? ORDER BY session", [row["id"]]
@@ -111,6 +124,7 @@ def prospective(
     account = [row["capital"], *(value["value"] for value in values[1:])]
     marks = [value["benchmark"] for value in values]
     sessions, needed = max(0, len(values) - 1), Requirements().forward_sessions
+    present = attendance(db, row, now)
     excess, interval = None, None
     if sessions and all(mark is not None for mark in marks):
         excess = (account[-1] / account[0]) - (marks[-1] / marks[0])
@@ -120,14 +134,15 @@ def prospective(
             interval = [(float(np.mean(daily)) - error) * 252, (float(np.mean(daily)) + error) * 252]
     result = {
         "evaluation_start": row["evaluation_start"],
-        "sessions": sessions,
+        **present,
         "required_sessions": needed,
-        "enough": sessions >= needed,
+        "enough": present["sessions"] >= needed,
         "net_return": account[-1] / account[0] - 1,  # after commission and slippage
         "benchmark_return": marks[-1] / marks[0] - 1 if marks and None not in (marks[0], marks[-1]) else None,
         "excess": excess,
         "yearly_excess_interval": interval,
         "max_drawdown": float(np.min(np.array(account) / np.maximum.accumulate(account)) - 1),
+        **risk_adjusted(db, row),
         "costs": _costs(db, row["id"], values[-1]["session"] if values else ""),
         "data_problems": _count(
             db, "data_events WHERE market = ? AND session >= ?", [row["market"], row["first_session"]]
@@ -160,6 +175,7 @@ def _portfolio(
     since: str,
     context: Optional[MarketContext],
     models: Optional[Path],
+    now: datetime,
 ) -> Dict[str, Any]:
     values = db.rows(
         "SELECT * FROM valuations WHERE portfolio_id = ? AND session <= ? ORDER BY session", [row["id"], session]
@@ -247,7 +263,7 @@ def _portfolio(
         ],
         "risk_events": [f"{event['session']}: {event['message']}" for event in events],
         "halt": halt["reason"] if halt else None,
-        "prospective": prospective(db, row, context, models),
+        "prospective": prospective(db, row, context, models, now=now),
     }
 
 
@@ -257,7 +273,7 @@ def build_report(
     now: datetime,
     *,
     context: Optional[MarketContext],
-    weekly: bool = False,
+    kind: str = "gunluk",
     models: Optional[Path] = None,
 ) -> Report:
     """Collect the state of one market. ``context`` is ``None`` if there are no data.
@@ -273,9 +289,10 @@ def build_report(
     session = last["s"] if last else None
     newest = clock.latest_ready(now)
     since = session
-    if weekly and session:
+    if session and kind != "gunluk":
         day = date.fromisoformat(session)
-        since = str(day - timedelta(days=day.weekday()))
+        since = str(day.replace(day=1) if kind == "aylik" else day - timedelta(days=day.weekday()))
+    begun = running_since(db, clock.market.code)
     if context is None:
         state, labels = f"{DATA_UNAVAILABLE}: izinli fiyat verisi yok", []
     else:
@@ -289,12 +306,12 @@ def build_report(
     )
     valued = {row["portfolio_id"] for row in db.rows("SELECT DISTINCT portfolio_id FROM valuations")}
     portfolios = [
-        _portfolio(db, row, str(session), str(since), context, models)
+        _portfolio(db, row, str(session), str(since), context, models, now)
         for row in rows
         if row["id"] in valued and session
     ]
     return Report(
-        kind="haftalik" if weekly else "gunluk",
+        kind=kind,
         market=clock.market.code,
         currency=clock.market.currency,
         session=session,
@@ -307,6 +324,7 @@ def build_report(
         halts=halts,
         data_events=[f"{event['session']}: {event['message']}" for event in events],
         portfolios=portfolios,
+        reliability=reliability(db, clock.market.code, begun) if begun else None,
     )
 
 
@@ -328,7 +346,18 @@ def _table(header: List[str], rows: List[List[str]]) -> List[str]:
 
 def outlook(p: Dict[str, Any]) -> str:
     """Describe the prospective evaluation in Turkish."""
-    text = f"İleriye dönük izleme {p['evaluation_start']} tarihinde başladı: {p['sessions']}/{p['required_sessions']} seans."
+    if not p["counts"]:
+        text = (
+            f"Sentetik tekrar: {p['processed']} uydurma seans işlendi. İleriye dönük izlemeye sayılmaz: "
+            f"0/{p['required_sessions']} seans."
+        )
+    else:
+        text = (
+            f"İleriye dönük izleme {p['evaluation_start']} tarihinde başladı: "
+            f"{p['sessions']}/{p['required_sessions']} seans."
+        )
+    if p["missed_sessions"]:
+        text += f" Kaçırılan seans: {p['missed_sessions']}; bunlar sayılmaz."
     text += (
         " Sonuç çıkarmak için henüz erken."
         if not p["enough"]
@@ -339,6 +368,8 @@ def outlook(p: Dict[str, Any]) -> str:
         f"{percent(p['max_drawdown'])}, maliyet {number(p['costs'])}; veri sorunu {p['data_problems']}, "
         f"risk uyarısı {p['risk_violations']}, reddedilen emir {p['rejected_orders']}."
     )
+    if p["volatility"] is not None:
+        text += f" Yıllık oynaklık {percent(p['volatility'], 1)}, Sharpe {number(p['sharpe'])}, Sortino {number(p['sortino'])}."
     if p["yearly_excess_interval"]:
         low, high = p["yearly_excess_interval"]
         text += f" Endekse göre yıllık fark için yaklaşık %95 aralık: {percent(low, 1)} ile {percent(high, 1)}."
@@ -352,17 +383,27 @@ def outlook(p: Dict[str, Any]) -> str:
     return text
 
 
+def jobs_text(r: Dict[str, int]) -> str:
+    """Describe in Turkish how reliably the daily jobs ran."""
+    return (
+        f"Zamanlanmış işler: {r['jobs']} işin {r['completed']} tanesi tamamlandı ({r['repeated']} tanesi yeniden denenerek); "
+        f"hata {r['failed']}, yarıda kalan {r['interrupted']}, bekleyen {r['waiting']}."
+    )
+
+
 def to_markdown(report: Report) -> str:
     """Write the report for a person."""
     r = report
-    title = "Haftalık rapor" if r.kind == "haftalik" else "Günlük rapor"
-    period = "Haftanın" if r.kind == "haftalik" else "Günün"
+    title, period = KINDS[r.kind]
     lines = [f"# {title}: {r.market}, {r.session or 'henüz seans yok'}", "", f"**{DISCLAIMER}**", ""]
     if r.is_synthetic:
         lines += ["**SENTETİK VERİ. Bu sayılar uydurma fiyatlardan üretildi.**", ""]
     lines += [f"- Piyasa: {r.market_status}", f"- Veri durumu: {r.data_state} (son seans: {r.data_session or 'yok'})"]
     lines += [f"- ACİL DURDURMA: {text}" for text in r.halts]
-    lines += [f"- {text}" for text in r.labels] + [""]
+    lines += [f"- {text}" for text in r.labels]
+    if r.reliability and r.reliability["jobs"]:
+        lines.append(f"- {jobs_text(r.reliability)}")
+    lines.append("")
     if r.portfolios:
         rows = [
             [

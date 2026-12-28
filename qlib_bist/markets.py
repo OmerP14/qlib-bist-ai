@@ -19,13 +19,19 @@ class MarketSpec:
     timezone: str
     benchmark: str  # code of the index that results are compared with
     lot_size: int  # shares
-    settlement_days: int  # trading days after the trade
+    settlement_days: int  # trading days after the trade, today; see ``settlement_on``
     # (price, step): from this price on, prices are multiples of the step. The first price is 0.
     price_steps: Tuple[Tuple[float, float], ...]
     # Segments with their own daily price limit. Empty if the market has no such limits.
     segments: Tuple[str, ...] = ()
     # Without price limits, a larger close-to-close move is reported for review.
     review_move: float = 0.25
+    # (date, days): trades before the date settled after this many days. Oldest first.
+    earlier_settlement: Tuple[Tuple[date, int], ...] = ()
+
+    def settlement_on(self, day: date) -> int:
+        """Return after how many trading days a trade of this day settles."""
+        return next((days for before, days in self.earlier_settlement if day < before), self.settlement_days)
 
     @property
     def has_price_limits(self) -> bool:
@@ -35,6 +41,8 @@ class MarketSpec:
 _US: Dict[str, Any] = {"currency": "USD", "timezone": "America/New_York", "lot_size": 1, "settlement_days": 1}
 # SEC Rule 612. Some shares may use half a cent since the 2024 amendment; one cent is the cautious choice.
 _US["price_steps"] = ((0.0, 0.0001), (1.0, 0.01))
+# T+3 to T+2: FINRA Regulatory Notice 17-19. T+2 to T+1: SEC press release 2024-62.
+_US["earlier_settlement"] = ((date(2017, 9, 5), 3), (date(2024, 5, 28), 2))
 # https://borsaistanbul.com/files/pay-piyasasi-proseduru.pdf, revision of 2026-12-18, table 7. ETFs use table 8.
 _BIST_STEPS = (
     (0.0, 0.01),
@@ -57,7 +65,7 @@ _MARKETS = {
             timezone="Europe/Istanbul",
             benchmark="XU100",
             lot_size=1,
-            settlement_days=2,
+            settlement_days=2,  # T+1 is being prepared; no official date as of December 2026
             price_steps=_BIST_STEPS,
             segments=("yildiz", "ana", "alt", "yip", "poip"),
         ),

@@ -11,7 +11,8 @@ from qlib_bist.paper_trading import scheduler
 from qlib_bist.paper_trading.database import Database
 from qlib_bist.paper_trading.engine import ALL
 from qlib_bist.paper_trading.market import DATA_UNAVAILABLE, MarketContext
-from qlib_bist.paper_trading.reports import build_report
+from qlib_bist.paper_trading.monitoring import obstacles, started
+from qlib_bist.paper_trading.reports import KINDS, build_report
 
 from . import actions, queries, ui
 from .jobs import JOBS
@@ -152,6 +153,29 @@ def unavailable(f: Frame) -> None:
         ui.switch("demo")
 
 
+def no_portfolios(f: Frame, key: str) -> None:
+    """Explain why there are no portfolios, and offer to start them if the data allow it."""
+    if f.context is None:
+        unavailable(f)
+        return
+    ui.empty(
+        "Sanal izleme başlatılmadı",
+        "Veri var, ama portföyler yalnızca sizin yazılı onayınızla açılır. Seans sayacı da o zaman başlar.",
+    )
+    ws, context = f.ws, f.context
+    if ws.demo or started(f.db, ws.market):
+        return
+    found = f.remember("obstacles", lambda: obstacles(f.db, context, f.moment))
+    ui.items([(text, "") for text in found], "Verinin izlemeye engel bir eksiği görünmüyor.")
+    if st.button("Sanal izlemeyi başlat", key=f"{key}-begin", type="primary", disabled=bool(found) or JOBS.busy):
+        text = (
+            f"{ws.market} için altı sanal portföy açılır ve 126 seanslık sayaç başlar. Para sanaldır. "
+            "Seansların sayılması için bot her gün çalışmalıdır; kaçırılan seans sayılmaz."
+        )
+        act = lambda show, phrase: actions.begin_monitoring(ws, show, phrase)  # noqa: E731
+        ui.ask(ws, "Sanal izlemeyi başlat", text, "Başlat", act, phrase=True, job=True)
+
+
 def controls(f: Frame, key: str) -> None:
     """The buttons for the bot and its daily work."""
     ws = f.ws
@@ -192,9 +216,12 @@ def controls(f: Frame, key: str) -> None:
 
 
 def report_button(f: Frame, place: Any, key: str) -> None:
+    kind = place.selectbox(
+        "Rapor türü", list(KINDS), format_func=lambda k: KINDS[k][0], key=f"{key}-kind", label_visibility="collapsed"
+    )
     if place.button("Rapor üret", key=f"{key}-report", icon=":material/description:", width="stretch"):
         try:
-            path = actions.make_report(f.ws, weekly=False)
+            path = actions.make_report(f.ws, kind=kind)
             st.session_state["report-file"] = (f.ws.mode.key, path.name, path.read_text(encoding="utf-8"))
         except Exception as problem:
             ui.error(f.ws, problem)

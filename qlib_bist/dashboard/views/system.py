@@ -2,18 +2,28 @@
 
 import sys
 from importlib import metadata
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 import pandas as pd
 import streamlit as st
 
 from qlib_bist.data.calendars import BIST_YEARS, US_YEARS
+from qlib_bist.data.importer import csv_columns
 from qlib_bist.news.items import local_time
 from qlib_bist.paper_trading.database import DatabaseError
-from qlib_bist.paper_trading.reports import COST_NOTE
+from qlib_bist.paper_trading.readiness import (
+    LEVEL_NOTES,
+    LEVEL_TITLES,
+    RESEARCH_SESSIONS,
+    RESEARCH_SHARES,
+    SESSIONS_NEEDED,
+    Readiness,
+    check_data,
+)
+from qlib_bist.paper_trading.reports import COST_NOTE, number
 from qlib_bist.paper_trading.scheduler import HEARTBEAT, JOB_TITLES
 from qlib_bist.paper_trading.settings import FUNDAMENTAL_FILTERS
-from qlib_bist.paper_trading.strategies import STRATEGIES
+from qlib_bist.paper_trading.strategies import MIN_TRAINING_SHARES, STRATEGIES
 from qlib_bist.paper_trading.updates import source_of
 from qlib_bist.risk import PROFILES
 from qlib_bist.security.secrets import read_secret, redact
@@ -138,21 +148,96 @@ def _data(f: Frame) -> None:
                 ("Kaynak", "sentetik" if ws.demo else kinds.get(source.get("kind", ""), "bilinmiyor"), "", "small"),
             ]
         )
+    if f.context is not None:
+        context = f.context
+        st.header("Bu veri neye yeter?")
+        _readiness(f.remember("readiness", lambda: check_data(context.data)), "stored")
     if ws.demo:
         return
-    st.header("İzinli veri klasörü")
+    st.header("İzinli veri ekleme")
+    st.markdown(
+        "1. Yazılı izinle aldığınız geçmiş veriyi CSV veya Parquet dosyası olarak hazırlayın.\n"
+        "2. Dosyaları ve izin bilgisini içeren `dataset.toml` dosyasını `var/datasets` içinde bir klasöre koyun.\n"
+        "3. Klasörü önce denetleyin, eksikleri giderin, sonra içe aktarın."
+    )
+    with st.expander("Gerekli dosyalar ve sütunlar"):
+        ui.table(pd.DataFrame(_files()), _FILE_COLUMNS, key="files")
+        st.caption(
+            f"Eğitim için en az {MIN_TRAINING_SHARES} hisse ve {SESSIONS_NEEDED} seans, güvenilir araştırma için "
+            f"{RESEARCH_SHARES} hisse ve {RESEARCH_SESSIONS} seans gerekir. Biçim: docs/data/import.md"
+        )
+    if st.button("Boş şablon klasörü oluştur", icon=":material/create_new_folder:"):
+        try:
+            ui.flash(actions.make_template(ws))
+        except Exception as problem:
+            ui.flash(ui.explain(problem), "error")
+        st.rerun()
     folders = actions.data_folders(ws)
-    st.caption("Klasörü var/datasets içine koyun. Biçim ve sütunlar docs/data/import.md dosyasında anlatılır.")
     if not folders:
         ui.empty("Hazır klasör yok", "var/datasets içinde dataset.toml dosyası olan bir klasör bulunamadı.")
         return
     chosen = st.selectbox("Klasör", folders)
+    if st.button("Klasörü denetle", icon=":material/fact_check:", disabled=JOBS.busy):
+        try:
+            with st.spinner("Dosyalar okunuyor ve denetleniyor"):
+                st.session_state["judged"] = (chosen, *actions.judge_data(ws, chosen))
+        except Exception as problem:
+            st.session_state.pop("judged", None)
+            ui.error(ws, problem)
+            st.caption("Klasör okunamadı; hiçbir şey kaydedilmedi. dataset.toml içinde boş bırakılan alan olmamalı.")
+    name, result, details = st.session_state.get("judged", ("", None, {}))
+    if result is not None and name == chosen:
+        rows = ", ".join(f"{file} {number(count, 0)}" for file, count in details["tables"].items())
+        st.text(f"Satır sayıları: {rows}. Hatalı olduğu için alınmayacak fiyat satırı: {details['left_out']}")
+        _readiness(result, "folder")
     if st.button("Klasörü kaynak yap ve içe aktar", disabled=JOBS.busy or running(ws)):
         text = (
             f"{chosen} klasörü, içinde yazan pazarın kaynağı olacak ve veriler içe aktarılacak. "
             "Bu veriyi kullanma izniniz olduğunu onaylıyorsunuz."
         )
         ui.ask(ws, "Veri içe aktarma", text, "İçe aktar", lambda show: actions.choose_data(ws, chosen, show), job=True)
+
+
+_FILE_COLUMNS = {"name": ("Dosya", None), "need": ("Gerekli mi", None), "columns": ("Sütunlar", None)}
+_NEEDS = {
+    "instruments": "Zorunlu",
+    "daily_prices": "Zorunlu",
+    "trading_calendar": "İsteğe bağlı; yerine builtin_calendar yazılabilir",
+    "corporate_actions": "Eğitim için zorunlu",
+    "index_membership": "Araştırma için zorunlu",
+    "market_segments": "BIST araştırması için zorunlu",
+    "price_limits": "BIST araştırması için zorunlu",
+}
+
+
+def _files() -> List[Dict[str, str]]:
+    return [{"name": name, "need": need, "columns": ", ".join(csv_columns(name))} for name, need in _NEEDS.items()]
+
+
+def _readiness(result: Readiness, key: str) -> None:
+    """Show what the data are good for, and every check behind it."""
+    ui.strip(
+        [
+            (
+                title,
+                "Yeterli" if result.reached(level) else "Yetersiz",
+                "",
+                "small" if result.reached(level) else "warn small",
+            )
+            for level, title in LEVEL_TITLES.items()
+        ]
+    )
+    ui.items([(LEVEL_TITLES[level], note) for level, note in LEVEL_NOTES.items()], "")
+    rows = [
+        {"level": LEVEL_TITLES[c.level], "title": c.title, "state": c.state, "detail": c.detail} for c in result.checks
+    ]
+    columns = {
+        "title": ("Denetim", None),
+        "state": ("Durum", None),
+        "detail": ("Açıklama", None),
+        "level": ("Gerektiren", None),
+    }
+    ui.table(pd.DataFrame(rows), columns, key=f"readiness-{key}")
 
 
 def _settings(f: Frame) -> None:
@@ -178,8 +263,8 @@ def _settings(f: Frame) -> None:
         }
         columns = st.columns(3)
         limits: Dict[str, Any] = {"profil": profile}
-        for number, (name, (field, title)) in enumerate(_LIMITS.items()):
-            limits[name] = _percent(columns[number % 3], title, getattr(base, field), 100.0, 1, key=f"{profile}-{name}")
+        for place, (name, (field, title)) in enumerate(_LIMITS.items()):
+            limits[name] = _percent(columns[place % 3], title, getattr(base, field), 100.0, 1, key=f"{profile}-{name}")
         limits["azami_hacim_payi"] = base.max_participation
         entries["temel_filtre"] = st.selectbox(
             "Temel filtre", FUNDAMENTAL_FILTERS, index=FUNDAMENTAL_FILTERS.index(current.fundamental_filter),

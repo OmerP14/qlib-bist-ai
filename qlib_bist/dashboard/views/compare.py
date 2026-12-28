@@ -6,9 +6,10 @@ import pandas as pd
 import streamlit as st
 
 from qlib_bist.models.governance import Requirements
+from qlib_bist.paper_trading.monitoring import MIN_SESSIONS
 
 from .. import charts, queries, ui
-from ..frame import Frame, unavailable
+from ..frame import Frame, no_portfolios
 
 _COLUMNS = {
     "title": ("Strateji", None),
@@ -36,7 +37,7 @@ def show(f: Frame) -> None:
 
 def _paper(f: Frame) -> None:
     if not f.portfolios:
-        unavailable(f) if f.context is None else ui.empty("Henüz sanal portföy yok", "İlk döngü altı portföyü açar.")
+        no_portfolios(f, "compare")
         return
     if f.ws.demo:
         st.caption("Uydurma fiyatların baştan oynatılmasıdır; ileriye dönük bir kanıt değildir.")
@@ -46,12 +47,12 @@ def _paper(f: Frame) -> None:
         st.plotly_chart(charts.equity_chart(curves, height=380), theme=None, config=charts.CONFIG, key="compare-equity")
     table, title = f.remember("comparison", lambda: queries.comparison(f.db, f.ws.market))
     needed = Requirements().forward_sessions
-    sessions = int(table["sessions"].max()) if len(table) else 0
+    sessions = max((p["prospective"]["sessions"] for p in f.report["portfolios"]), default=0)
     if sessions < needed:
         ui.empty(
-            f"Sonuç çıkarmak için erken: {sessions} / {needed} seans",
+            f"Sonuç çıkarmak için erken: {sessions} / {needed} ileriye dönük seans",
             "Kısa dönemde yıllık getiri, Sharpe ve Sortino büyük ölçüde şanstan etkilenir. "
-            f"{queries.MIN_SESSIONS} seanstan azsa hiç hesaplanmaz.",
+            f"{MIN_SESSIONS} seanstan azsa hiç hesaplanmaz.",
         )
     ui.table(table, _COLUMNS, key="compare-paper")
     _intervals(table, title)

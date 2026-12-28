@@ -8,6 +8,7 @@ from qlib_bist.news.items import local_time
 from qlib_bist.news.store import known_news
 from qlib_bist.paper_trading.database import Database, stamp
 from qlib_bist.paper_trading.engine import ALL
+from qlib_bist.paper_trading.monitoring import NOT_STARTED
 from qlib_bist.paper_trading.reports import number, percent
 from qlib_bist.paper_trading.scheduler import JOB_TITLES
 from qlib_bist.paper_trading.strategies import BY_NAME
@@ -62,11 +63,16 @@ def _jobs(db: Database, since: str) -> Iterator[Message]:
                 f"{market}: DATA_UNAVAILABLE. İzinli fiyat verisi yok; işlem yapılmıyor. Bu hatırlatma haftada bir gelir."
             ]
             yield "VERI", f"veri-yok:{market}:{week[0]}-{week[1]}", compose("VERI", lines)
+        elif row["status"] == "BEKLIYOR" and row["detail"].startswith(NOT_STARTED[:20]):
+            continue  # waiting for a decision of the user, not a problem
         elif row["status"] == "BEKLIYOR":
             yield "VERI", f"veri-bekleniyor:{market}:{session}", compose(
                 "VERI", [f"{market} {session}: {row['detail'][:300]}"]
             )
-        elif row["status"] == "TAMAMLANDI" and row["job"] in ("rapor", "haftalik"):
+        elif row["status"] == "TAMAMLANDI" and row["job"] in (
+            "rapor",
+            "haftalik",
+        ):  # the monthly report stays on this computer
             yield from _summary(db, market, session, weekly=row["job"] == "haftalik")
     for row in db.rows("SELECT * FROM news_sources WHERE failures >= 3 AND checked_at >= ?", [since]):
         lines = [f"Haber kaynağı {row['source']} {row['failures']} kez yanıt vermedi. Portföyler etkilenmez."]

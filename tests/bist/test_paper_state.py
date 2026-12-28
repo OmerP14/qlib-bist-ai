@@ -3,17 +3,19 @@
 import io
 import json
 import re
+import shutil
 import sqlite3
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+import requests
 
 from qlib_bist.config.paths import REPOSITORY_ROOT, RuntimePaths
 from qlib_bist.data.synthetic import synthetic_market
 from qlib_bist.data.twelve_data import TERMS, ProviderError, TwelveDataProvider
-from qlib_bist.paper_trading import database, scheduler
+from qlib_bist.paper_trading import database, monitoring, scheduler
 from qlib_bist.paper_trading.__main__ import PHRASE, main
 from qlib_bist.paper_trading.clock import CalendarError
 from qlib_bist.paper_trading.database import Database, DatabaseError, restore
@@ -280,11 +282,13 @@ def test_us_updates_add_only_new_days(db, paths, prices, tmp_path, monkeypatch):
 class CountingSession:
     """Answers like Twelve Data with invented prices, and refuses after ``limit`` requests like an exhausted plan."""
 
-    def __init__(self, limit=None):
-        self.asked, self.limit = [], limit
+    def __init__(self, limit=None, failure=None):
+        self.asked, self.limit, self.failure = [], limit, failure
 
     def get(self, url, params, headers, **_):
         self.asked.append(dict(params))
+        if self.failure and len(self.asked) > 5:
+            raise self.failure
         status = 429 if self.limit is not None and len(self.asked) > self.limit else 200
         first, last = date.fromisoformat(params["start_date"]), date.fromisoformat(params["end_date"])
         days = [str(s.day) for s in US.sessions if first <= s.day < last]
@@ -324,6 +328,11 @@ def test_the_free_plan_is_used_sparingly(db, paths, prices, tmp_path):
         return update(db, US, now, paths, provider=provider)
 
     first, second, third = CountingSession(limit=5), CountingSession(), CountingSession()
+    lost = CountingSession(failure=requests.ConnectionError("Failed: /time_series?private"))
+    with pytest.raises(ProviderError, match=r"reached \(ConnectionError\)$"):
+        run(lost)
+    assert len(lost.asked) == 6
+    shutil.rmtree(paths.responses)
     with pytest.raises(ProviderError, match="429"):
         run(first)
     assert len(first.asked) == 6 and not db.rows("SELECT * FROM snapshots")  # no second try after the refusal
@@ -349,6 +358,9 @@ def runner(db, paths, prices, tmp_path):
     moment = [NOW]
     runner = Runner(db, paths, load_settings(paths.paper), now=lambda: moment[0])
     runner.moment = moment
+    monitoring.authorise(
+        db, "BIST", NOW - timedelta(days=10), "test"
+    )  # these prices are too few for ``monitoring.start``
     return runner
 
 
@@ -358,7 +370,7 @@ def statuses(db, market="BIST"):
 
 def test_jobs_run_once_per_session(runner, db):
     messages = runner.run_once()
-    assert statuses(db) == dict.fromkeys(("veri", "dongu", "rapor"), "TAMAMLANDI")
+    assert statuses(db) == dict.fromkeys(("veri", "dongu", "rapor", "aylik"), "TAMAMLANDI")
     assert any("DATA_UNAVAILABLE" in text for text in messages if text.startswith("[US]"))
     assert len(active_portfolios(db, "BIST")) == 4 and not active_portfolios(db, "US")
     assert db.rows("SELECT * FROM orders")
@@ -395,6 +407,21 @@ def test_an_error_in_one_job_is_recorded(runner, db, monkeypatch):
     monkeypatch.undo()
     runner.run_once(markets=["BIST"], manual=True)
     assert statuses(db)["rapor"] == "TAMAMLANDI"
+
+
+def test_a_failed_download_does_not_touch_the_portfolios(runner, db, monkeypatch):
+    runner.run_once(markets=["BIST"])
+    before = db.rows("SELECT * FROM valuations"), db.rows("SELECT * FROM orders")
+    runner.moment[0] = datetime(2026, 7, 1, 20, 0, tzinfo=ISTANBUL)
+
+    def offline(*_, **__):
+        raise ProviderError("Twelve Data cannot be reached (ConnectionError)")
+
+    monkeypatch.setattr(scheduler, "update", offline)
+    assert any("cannot be reached" in text for text in runner.run_once(markets=["BIST"]))
+    assert (db.rows("SELECT * FROM valuations"), db.rows("SELECT * FROM orders")) == before
+    states = {row["job"]: row["status"] for row in db.rows("SELECT * FROM job_runs WHERE session = '2026-07-01'")}
+    assert states == {"veri": "HATA", "dongu": "BEKLIYOR"}  # the old prices are not used for the new session
 
 
 def test_interrupted_jobs_are_repeated(runner, db):
@@ -488,6 +515,9 @@ def test_whole_day_through_the_command_line(paths, prices, tmp_path, capsys):
     (paths.paper / "sektorler-BIST.csv").write_text(f"instrument_id,sector\n{rows}\n", encoding="utf-8")
     evening = datetime(2026, 6, 29, 20, 0, tzinfo=ISTANBUL)
     assert cli(paths, "veri-al", str(folder), now=evening) == 0
+    assert cli(paths, "yeni-surum", "BIST", "momentum") == 1  # nothing opens a portfolio before the start
+    with Database(paths.paper / "paper.db") as db:
+        monitoring.authorise(db, "BIST", evening, "test")
     assert cli(paths, "calistir", "--pazar", "BIST", now=evening) == 0
     assert cli(paths, "calistir", "--pazar", "BIST") == 0
     for command in ("pozisyonlar", "islemler", "emirler", "dogrula", "yedekle"):

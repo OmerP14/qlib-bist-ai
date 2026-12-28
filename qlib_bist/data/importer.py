@@ -139,6 +139,11 @@ def _csv_types(name: str) -> Dict[str, pa.DataType]:
     return types
 
 
+def csv_columns(name: str) -> List[str]:
+    """Return the columns that the CSV file of a table must have."""
+    return list(_csv_types(name))
+
+
 def _parse_csv(name: str, data: bytes, market: MarketSpec) -> pa.Table:
     types = _csv_types(name)
     header = data.split(b"\n", 1)[0].decode("utf-8-sig").strip("\r")

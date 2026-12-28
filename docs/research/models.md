@@ -12,7 +12,7 @@
 .venv\Scripts\python.exe -m qlib_bist.models signals us-77 --horizon 20
 ```
 
-Models trained on Google Colab are added with `import`, then used with `signals --model`; see the [Colab guide in Turkish](../colab/kurulum.md).
+Models trained on Google Colab are added with `import`, tried on invented prices with `try`, then used with `signals --model`; see the [Colab guide in Turkish](../colab/kurulum.md).
 
 Results are written to `var/research/<snapshot>/` and never replaced. `evaluate` refuses to run a second time on the same data. Deleting its result and trying other settings would turn the test years into validation years.
 

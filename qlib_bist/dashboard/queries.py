@@ -14,13 +14,13 @@ import numpy as np
 import pandas as pd
 
 from qlib_bist.backtesting import Assumptions, performance
-from qlib_bist.backtesting.simulator import SimulationResult
 from qlib_bist.config.paths import RuntimePaths
 from qlib_bist.models.governance import ModelRegistry
 from qlib_bist.models.portable import MAX_FILE_BYTES
 from qlib_bist.paper_trading.database import Database
 from qlib_bist.paper_trading.engine import ALL
 from qlib_bist.paper_trading.market import MarketContext
+from qlib_bist.paper_trading.monitoring import simulation
 from qlib_bist.paper_trading.strategies import BY_NAME, STRATEGIES
 from qlib_bist.risk import PortfolioState, RiskEngine, RiskProfile
 
@@ -28,7 +28,6 @@ from .indicators import rsi
 
 ORDER = {strategy.name: number for number, strategy in enumerate(STRATEGIES)}
 REFERENCE = "al_ve_tut"  # compared with, if the data contain no index
-MIN_SESSIONS = 20  # below it, yearly figures say nothing at all
 
 
 def portfolios(db: Database, market: str, *, closed: bool = False) -> List[Dict[str, Any]]:
@@ -121,30 +120,6 @@ def halts(db: Database, market: str) -> List[Dict[str, Any]]:
     for row in rows:
         row["title"] = names.get(row["scope"], "Tüm portföyler")
     return sorted(rows, key=lambda row: row["scope"] != ALL)
-
-
-def simulation(db: Database, row: Dict[str, Any]) -> Optional[SimulationResult]:
-    """Return a paper portfolio in the form that ``performance`` measures, or ``None`` if it is too young."""
-    curve = equity(db, row["id"])
-    if len(curve) <= MIN_SESSIONS:
-        return None
-    trades = db.rows(
-        """SELECT e.session AS date, o.instrument, e.shares, e.price, e.commission, e.slippage
-           FROM executions e JOIN orders o ON o.id = e.order_id WHERE o.portfolio_id = ? ORDER BY e.id""",
-        [row["id"]],
-    )
-    income = db.one(
-        "SELECT total(amount) AS t FROM transactions WHERE portfolio_id = ? AND kind = 'NAKIT_HAK'", [row["id"]]
-    )
-    names = ["date", "instrument", "shares", "price", "commission", "slippage"]
-    cash = curve["settled_cash"] + curve["unsettled_cash"]
-    return SimulationResult(
-        Assumptions(**row["config"]["costs"]),
-        curve["value"],
-        1 - cash / curve["value"],
-        pd.DataFrame(trades, columns=names),
-        income["t"] if income else 0.0,
-    )
 
 
 def comparison(db: Database, market: str) -> Tuple[pd.DataFrame, Optional[str]]:

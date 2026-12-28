@@ -320,7 +320,7 @@ class _Portfolio:
         """Record a movement of cash. Income arrives after the settlement period of the market."""
         self.db.add("transactions", portfolio_id=self.id, session=str(session), kind=kind, amount=amount, **values)
         if later:
-            due = str(self.clock.after(session, self.clock.market.settlement_days))
+            due = str(self.clock.after(session, self.clock.market.settlement_on(session)))
             self.db.add("pending_cash", portfolio_id=self.id, amount=amount, due_session=due)
         else:
             self.db.run("UPDATE portfolios SET settled_cash = settled_cash + ? WHERE id = ?", [amount, self.id])

@@ -4,6 +4,7 @@ import ast
 import hashlib
 import importlib
 import re
+import shutil
 import threading
 import tomllib
 from datetime import date, datetime, timedelta, timezone
@@ -20,7 +21,7 @@ from synthetic_market import build, synthetic_rows  # noqa: E402
 import qlib_bist  # noqa: E402
 from qlib_bist.config.paths import REPOSITORY_ROOT, RuntimePaths  # noqa: E402
 from qlib_bist.dashboard import __main__ as launcher  # noqa: E402
-from qlib_bist.dashboard import actions, charts, indicators, process, queries, ui  # noqa: E402
+from qlib_bist.dashboard import actions, charts, indicators, menu, process, queries, ui  # noqa: E402
 from qlib_bist.dashboard.app import PAGES  # noqa: E402
 from qlib_bist.dashboard.jobs import Busy, Jobs, Tickets, explain  # noqa: E402
 from qlib_bist.dashboard.views.lab import guide  # noqa: E402
@@ -260,6 +261,10 @@ def test_demo_and_real_data_never_share_a_file(root):
         lambda ws: actions.choose_data(ws, "x", print),
         actions.back_up,
         lambda ws: actions.new_version(ws, "ridge", actions.PHRASE),
+        lambda ws: actions.begin_monitoring(ws, print, actions.PHRASE),
+        lambda ws: actions.judge_data(ws, "x"),
+        actions.make_template,
+        lambda ws: actions.trial(ws, "x"),
         lambda ws: actions.save_settings(ws, {}, actions.PHRASE),
         lambda ws: actions.refresh_news(ws, print),
         lambda ws: actions.import_news(ws, "a.csv", b"", "source", "a permission"),
@@ -476,7 +481,7 @@ def test_settings_are_checked_confirmed_and_kept_apart_per_market(tmp_path):
 
 
 def test_a_demo_report_says_that_it_is_invented(small):
-    path = actions.make_report(workspace(small), weekly=False)
+    path = actions.make_report(workspace(small))
     assert path.name.startswith("SENTETIK") and "SENTET" in path.read_text(encoding="utf-8")
 
 
@@ -538,6 +543,125 @@ def test_model_files_are_checked_before_anything_is_kept(root, tmp_path):
     assert about["status"] == "UNVALIDATED" and ws.registry.status(about["model_version"]).value == "UNVALIDATED"
     with pytest.raises(ValueError, match="daha önce"):
         actions.model_upload(ws, content, digest, keep=True)
+
+
+def test_an_imported_model_runs_on_invented_prices_and_changes_nothing(monkeypatch, root, tmp_path):
+    ws = workspace(RuntimePaths(tmp_path), "bist")
+    content = next((workspace(root).folder / "modeller").glob("ridge-*.json")).read_bytes()
+    version = actions.model_upload(ws, content, hashlib.sha256(content).hexdigest(), keep=True)["model_version"]
+    before = {path: path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()}
+    trial = actions.trial(ws, version)
+    assert trial.inputs == 28 and sorted(signal.rank for signal in trial.signals) == list(range(1, 41))
+    assert {signal.model_status for signal in trial.signals} == {"UNVALIDATED"}
+    assert all(signal.symbol.startswith("SYN") and "SYNTHETIC" in signal.evidence for signal in trial.signals)
+    for unknown in ("missing", "../registry"):
+        with pytest.raises(ValueError, match="bulunamadı"):
+            actions.trial(ws, unknown)
+    test = page(monkeypatch, ws.base, "laboratuvar", "bist")
+    assert "Colab'dan alındı" in text_of(test)
+    button(test, "Sentetik veriyle dene").click().run()
+    assert not test.exception and not test.error and "SENTETİK DENEME" in text_of(test)
+    assert {path: path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()} == before
+    file = ws.base.models / f"{version}.json"
+    file.write_bytes(content.replace(b'"BIST"', b'"BISt"', 1))  # changed after the import
+    with pytest.raises(ValueError, match="SHA-256"):
+        actions.trial(ws, version)
+
+
+def test_a_data_folder_is_judged_before_it_is_imported(monkeypatch, tmp_path):
+    ws = workspace(RuntimePaths(tmp_path), "bist")
+    assert "Boş şablon" in actions.make_template(ws)
+    with pytest.raises(ValueError, match="zaten var"):
+        actions.make_template(ws)
+    folder = tmp_path / "datasets" / "bist-verim"
+    rows = [path for path in folder.glob("*.csv") if len(path.read_text(encoding="utf-8").splitlines()) != 1]
+    assert not rows and "SYN" not in (folder / "dataset.toml").read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="provider is empty"):  # nothing can be imported by accident
+        actions.judge_data(ws, "bist-verim")
+    template = REPOSITORY_ROOT / "docs" / "data" / "template"
+    shutil.copytree(template, tmp_path / "datasets" / "ornek")
+    test = page(monkeypatch, ws.base, "sistem", "bist")
+    next(box for box in test.selectbox if box.label == "Klasör").set_value("ornek").run()
+    button(test, "Klasörü denetle").click().run()
+    shown = text_of(test)
+    assert not test.exception and not test.error
+    assert "Veri sentetik" in shown and "Yetersiz" in shown and "Güvenilir nicel araştırma" in shown
+    assert not ws.file.exists() and not ws.paths.snapshots.exists()
+
+
+def test_monitoring_starts_only_with_the_phrase_and_good_data(monkeypatch, tmp_path):
+    from test_monitoring import NOW as EVENING
+    from test_monitoring import as_real, stored
+
+    from qlib_bist.paper_trading.engine import active_portfolios
+
+    paths = RuntimePaths(tmp_path)
+    good = as_real(synthetic_market(24, start=date(2021, 1, 4), seed=5))
+    stored(paths, good).close()
+    ws = workspace(paths, "bist", now=lambda: EVENING)
+    with pytest.raises(PermissionError):
+        actions.begin_monitoring(ws, print, "evet")
+    with pytest.raises(ValueError, match="izlemeyi-baslat"):
+        actions.new_version(ws, "momentum", actions.PHRASE)
+    late = page(monkeypatch, paths, "genel-bakis", "bist")  # the real clock: these prices are old
+    assert button(late, "Sanal izlemeyi başlat").disabled and "güncel değil" in text_of(late)
+    actions.begin_monitoring(ws, print, actions.PHRASE)
+    with ws.open() as db:
+        assert len(active_portfolios(db, "BIST")) == 6
+    with pytest.raises(ValueError, match="zaten"):
+        actions.begin_monitoring(ws, print, actions.PHRASE)
+
+
+def test_the_demo_never_counts(monkeypatch, root):
+    shown = text_of(page(monkeypatch, root, "laboratuvar")).replace("\\", "")
+    assert "0/126" in shown and "sayılmaz" in shown
+    assert "0 / 126 ileriye dönük" in text_of(page(monkeypatch, root, "karsilastirma"))
+
+
+# Start menu
+
+
+def answers(*given):
+    left = list(given)
+    return lambda question: left.pop(0) if left else "0"
+
+
+def test_the_menu_starts_nothing_without_a_clear_yes(monkeypatch, tmp_path, capsys):
+    opened_modes, started = [], []
+    monkeypatch.setattr(menu, "open_panel", opened_modes.append)
+    monkeypatch.setattr(actions, "start_process", lambda *arguments: started.append(arguments))
+    paths = RuntimePaths(tmp_path)
+    assert menu.run_menu(answers("", "2", "9", "5", "evet", "6", "0"), paths) == 0
+    assert opened_modes == ["bist", "demo"] and not started
+    shown = capsys.readouterr().out
+    assert "Listeden bir sayı" in shown and "Onay verilmedi" in shown and "zaten çalışmıyor" in shown
+    assert "Hiçbir pazarda sanal izleme başlatılmadı" in shown
+    assert menu.run_menu(answers("5", menu.YES), paths) == 0 and len(started) == 1
+    with exclusive(paths.paper, "bot"):
+        assert menu.run_menu(answers("5", "6", "hayır"), paths) == 0
+        with Database(paths.paper / "paper.db") as db:
+            assert db.control("dur") is None
+        assert menu.run_menu(answers("6", menu.YES), paths) == 0
+        with Database(paths.paper / "paper.db") as db:
+            assert db.control("dur") == "1"
+    assert len(started) == 1
+
+
+def test_the_menu_shows_status_and_survives_errors(monkeypatch, tmp_path, capsys):
+    def broken(mode):
+        raise OSError("dosya yok")
+
+    monkeypatch.setattr(menu, "open_panel", broken)
+    assert menu.run_menu(answers("1", "3"), RuntimePaths(tmp_path)) == 0
+    shown = capsys.readouterr().out
+    assert "HATA: dosya yok" in shown and "DATA_UNAVAILABLE" in shown
+
+    def closed(question):
+        raise EOFError
+
+    assert menu.run_menu(closed, RuntimePaths(tmp_path)) == 0
+    with pytest.raises(ValueError):
+        process.open_panel("bist & calc")
 
 
 def test_news_files_are_checked(tmp_path):
@@ -672,6 +796,7 @@ def test_a_second_panel_is_refused(monkeypatch, tmp_path, capsys):
 def test_the_start_file_uses_the_isolated_environment_and_no_rights():
     text = (REPOSITORY_ROOT / "panel.cmd").read_text(encoding="utf-8")
     assert ".venv\\Scripts\\python.exe" in text and "-m qlib_bist.dashboard %*" in text
+    assert "-m qlib_bist.dashboard menu" in text
     assert not re.search(r"netsh|runas|schtasks|reg add|0\.0\.0\.0|pip install", text, re.I)
 
 

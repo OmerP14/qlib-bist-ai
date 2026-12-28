@@ -9,7 +9,7 @@ import streamlit as st
 from qlib_bist.paper_trading.reports import RISK_NOTE, number, percent
 
 from .. import actions, charts, queries, ui
-from ..frame import Frame, halt_button, unavailable
+from ..frame import Frame, halt_button, no_portfolios
 
 _PROFILES = {"conservative": "Temkinli", "balanced": "Dengeli", "aggressive_research": "Agresif araştırma"}
 
@@ -19,7 +19,7 @@ def show(f: Frame) -> None:
     _halts(f)
     row = f.choose("risk")
     if row is None:
-        unavailable(f) if f.context is None else ui.empty("Henüz sanal portföy yok", "İlk döngü altı portföyü açar.")
+        no_portfolios(f, "risk")
         return
     found = queries.exposure(f.db, row, f.context)
     if found is None or found["value"] is None:

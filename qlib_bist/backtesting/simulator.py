@@ -198,8 +198,9 @@ def simulate(
 
     def pay_in(amount: float, now: int) -> None:
         nonlocal cash
-        if assumptions.wait_for_settlement and market.settlement_days:
-            due[now + market.settlement_days] = due.get(now + market.settlement_days, 0.0) + amount
+        days = market.settlement_on(sessions[now]) if assumptions.wait_for_settlement else 0
+        if days:
+            due[now + days] = due.get(now + days, 0.0) + amount
         else:
             cash += amount
 

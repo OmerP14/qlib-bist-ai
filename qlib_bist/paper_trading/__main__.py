@@ -12,13 +12,15 @@ from typing import Callable, Dict, List, Optional, Sequence
 from qlib_bist.config.defaults import MARKET_DEFAULTS
 from qlib_bist.config.paths import REPOSITORY_ROOT, RuntimePaths
 from qlib_bist.intelligence.commands import ResearchCommands, register
-from qlib_bist.models.governance import ModelRegistry
+from qlib_bist.models.governance import ModelRegistry, Requirements
 
 from . import scheduler
 from .database import Database, restore
 from .demo import DATABASE, demo_paths, run_demo
 from .engine import ALL, active_portfolios, create_portfolio, halt_all, market_clock, release_halt
 from .market import DATA_UNAVAILABLE, DataUnavailable, confirmation, latest_snapshot
+from .monitoring import require_started, start, started
+from .readiness import check_folder, summary
 from .reports import STATUS_TITLES, number, outlook, percent, prospective
 from .settings import load_settings
 from .strategies import BY_NAME, RULES_VERSION, digest, freeze
@@ -58,7 +60,15 @@ def _arguments() -> argparse.ArgumentParser:
     add("modeller", "strateji sürümlerini ve model durumlarını gösterir", market=True, demo=True)
     add("degerlendirme", "tüm strateji sürümlerinin ileriye dönük izleme sonuçları", market=True, demo=True)
     report = add("rapor", "rapor üretir ve ekrana yazar", market=True, demo=True)
-    report.add_argument("--haftalik", action="store_true", help="haftalık rapor")
+    length = report.add_mutually_exclusive_group()
+    length.add_argument("--haftalik", dest="tur", action="store_const", const="haftalik", help="haftalık rapor")
+    length.add_argument("--aylik", dest="tur", action="store_const", const="aylik", help="aylık rapor")
+    report.set_defaults(tur="gunluk")
+    begin = add("izlemeyi-baslat", "sanal portföyleri açar ve 126 seanslık sayacı başlatır; yazılı onay ister")
+    begin.add_argument("pazar", choices=list(MARKET_DEFAULTS))
+    begin.add_argument("--onay", help=f"sorulmadan onaylamak için {PHRASE}")
+    folder = add("veri-kontrol", "bir veri klasörünü içe aktarmadan denetler ve neye yettiğini söyler")
+    folder.add_argument("klasor", type=Path)
     source = add("veri-al", "izinli veri klasörünü pazarın kaynağı yapar ve içe aktarır")
     source.add_argument("klasor", type=Path)
     add("veri-guncelle", "kayıtlı kaynaktan yeni veriyi alır", market=True)
@@ -176,6 +186,8 @@ class _App(ResearchCommands):
                        WHERE p.market = ? AND o.status = 'BEKLIYOR'""",
                     [market],
                 )
+                begun = started(db, market)
+                print(f"  Sanal izleme: {begun['at'][:10] + ' tarihinde başlatıldı' if begun else 'başlatılmadı'}")
                 print(f"  Portföy: {len(rows)}; bekleyen sanal emir: {waiting['n'] if waiting else 0}")
                 self._changed_settings(rows, market)
                 for job in db.rows(
@@ -313,7 +325,9 @@ class _App(ResearchCommands):
                 )
                 for row in rows:
                     state = "kapatıldı" if row["closed_at"] else "izleniyor"
-                    result = prospective(db, row, context, self.folder / "modeller")
+                    result = prospective(
+                        db, row, context, self.folder / "modeller", now=None if self.demo else self.now()
+                    )
                     print(f"[{row['id']}] {market} {BY_NAME[row['name']].title}, sürüm {row['version']} ({state})")
                     print(f"    {outlook(result)}")
                 if not rows:
@@ -327,9 +341,41 @@ class _App(ResearchCommands):
             for market in self.markets:
                 if self.demo and not active_portfolios(db, market):
                     continue
-                path = Path(runner.report(market, weekly=self.options.haftalik))
+                path = Path(runner.report(market, kind=self.options.tur))
                 print(path.read_text(encoding="utf-8"))
                 print(f"Kaydedildi: {path}\n")
+        return 0
+
+    def izlemeyi_baslat(self) -> int:
+        market = self.options.pazar
+        with self.open() as db, scheduler.exclusive(self.folder, "is"):
+            begun = started(db, market)
+            if begun:
+                print(f"{market} izlemesi zaten {begun['at'][:10]} tarihinde başlatıldı.")
+                return 0
+            question = (
+                f"{market} için altı sanal portföy açılacak ve {Requirements().forward_sessions} seanslık sayaç başlayacak. "
+                "Para sanaldır, emir gönderilmez."
+            )
+            if not self.approved(question):
+                return 1
+            runner, now = self.runner(db), self.now()
+            for message in start(
+                db,
+                runner.settings[market],
+                runner.context(market, now),
+                now,
+                models=self.folder / "modeller",
+                registry=runner.registry,
+            ):
+                print(message)
+        print("İzleme başladı. Günlük işler için botu açık tutun: .\\bot.cmd baslat")
+        return 0
+
+    def veri_kontrol(self) -> int:
+        result, details = check_folder(self.options.klasor)
+        print("\n".join(summary(result)))
+        print(f"Dışarıda bırakılacak hatalı satır: {details['left_out']}. Hiçbir şey kaydedilmedi.")
         return 0
 
     def veri_al(self) -> int:
@@ -383,6 +429,7 @@ class _App(ResearchCommands):
     def yeni_surum(self) -> int:
         market, strategy = self.options.pazar, BY_NAME[self.options.strateji]
         with self.open() as db, scheduler.exclusive(self.folder, "is"):
+            require_started(db, market)
             runner = self.runner(db)
             create_portfolio(
                 db,

@@ -82,14 +82,23 @@ def test_price_steps(market, price, down, up):
     assert rounded == pytest.approx([down, up], abs=1e-9)
 
 
-@pytest.mark.parametrize("market, days", [("US", 1), ("BIST", 2)])
-def test_sale_proceeds_buy_nothing_before_they_settle(market, days):
-    prices = history(market)
+@pytest.mark.parametrize("market, days, today", [("US", 2, False), ("US", 1, True), ("BIST", 2, False)])
+def test_sale_proceeds_buy_nothing_before_they_settle(market, days, today):
+    prices = history(market)  # January 2024, when US trades still settled after two days
+    if today:
+        prices = replace(prices, market=replace(prices.market, earlier_settlement=()))
     decisions = decide(d0={"A": 1.0}, d2={"B": 1.0})
     waiting = replace(IDEAL, currency=prices.market.currency, wait_for_settlement=True)
     assert fills(run(prices, decisions, waiting)) == [(1, "A", 100, 100), (3, "A", -100, 100), (3 + days, "B", 200, 50)]
     assert fills(run(prices, decisions, replace(waiting, wait_for_settlement=False)))[-1] == (3, "B", 200, 50)
     assert (run(prices, decisions, waiting).account == 10_000).all()  # money in transit still counts
+
+
+def test_settlement_follows_the_rule_of_the_day():
+    us, bist = get_market("US"), get_market("BIST")
+    days = [date(2017, 9, 1), date(2017, 9, 5), date(2024, 5, 24), date(2024, 5, 28), date(2026, 12, 28)]
+    assert [us.settlement_on(day) for day in days] == [3, 2, 2, 1, 1]
+    assert {bist.settlement_on(day) for day in days} == {2}
 
 
 def test_large_orders_are_spread_over_sessions():

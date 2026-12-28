@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 
 import pyarrow as pa
 import requests
+from urllib3.exceptions import HTTPError
 
 from qlib_bist.config.paths import REPOSITORY_ROOT
 from qlib_bist.security.secrets import read_secret
@@ -103,16 +104,19 @@ class TwelveDataProvider:
 
     def _request(self, parameters: Mapping[str, str]) -> bytes:
         # The key goes into a header, because URLs end up in logs and error messages.
-        response = self._session.get(
-            _URL,
-            params=dict(parameters),
-            headers={"Authorization": f"apikey {self._key}"},
-            timeout=30,
-            allow_redirects=False,
-            stream=True,
-        )
-        with response:
-            content = response.raw.read(_MAX_RESPONSE_BYTES + 1, decode_content=True)
+        try:
+            response = self._session.get(
+                _URL,
+                params=dict(parameters),
+                headers={"Authorization": f"apikey {self._key}"},
+                timeout=30,
+                allow_redirects=False,
+                stream=True,
+            )
+            with response:
+                content = response.raw.read(_MAX_RESPONSE_BYTES + 1, decode_content=True)
+        except (requests.RequestException, HTTPError) as error:
+            raise ProviderError(f"Twelve Data cannot be reached ({type(error).__name__})") from None
         if len(content) > _MAX_RESPONSE_BYTES:
             raise ProviderError("The response is too large")
         if response.status_code not in (200, 400, 404):

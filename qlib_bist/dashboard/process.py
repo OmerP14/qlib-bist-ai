@@ -1,6 +1,6 @@
-"""Starts the bot as a program of its own, which goes on when the dashboard is closed.
+"""Starts the bot as a program of its own, which goes on when the dashboard is closed, and the dashboard from the menu.
 
-The command is fixed; nothing that a user types reaches it.
+The commands are fixed; nothing that a user types reaches them.
 """
 
 import os
@@ -17,6 +17,17 @@ from qlib_bist.paper_trading.scheduler import HEARTBEAT, AlreadyRunning, is_runn
 
 COMMAND = (sys.executable, "-m", "qlib_bist.paper_trading", "baslat")
 OUTPUT = "bot-cikti.log"
+PANEL_MODES = ("bist", "demo", "abd")
+
+
+def open_panel(mode: str) -> None:
+    """Run the dashboard in this window until the user presses Ctrl+C."""
+    if mode not in PANEL_MODES:
+        raise ValueError(f"Bilinmeyen mod: {mode}")
+    try:
+        subprocess.run((sys.executable, "-m", "qlib_bist.dashboard", mode), cwd=REPOSITORY_ROOT, check=False)
+    except KeyboardInterrupt:
+        pass
 
 
 def start_bot(root: Path, folder: Path, now: datetime, *, patience: float = 40) -> None:

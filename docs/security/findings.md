@@ -31,6 +31,10 @@ The unsafe code below still exists in `qlib/`. Our guards only help code that us
 | LightGBM CVE-2026-92786, no fixed release | Not installed | Reviewed for Phase 5: still no fix in 4.7.0; scikit-learn is used instead |
 | An old token-like string in Git history | `qlib/tests/data.py`, commit `21f0b394` | From public upstream history; not ours, and not tested for validity |
 
+**Upstream tests.** Last run in Phase 6, offline: 572 passed, 8 failed, 30 errors, 31 skipped, 2 files not collectable. `qlib/` has not changed since. Failures and errors come from example data that we do not download and packages that we do not install; they are not fixed.
+
+**Unresolved, summarised:** the upstream loaders in the table above, Pillow CVE-2026-137940 without a fix (blocked, see [dashboard](#dashboard)), the token-like string in the public history, and the points under *What this does not cover*.
+
 ## How the boundary is enforced
 
 Application code enters Qlib through `init_qlib()`, which always installs `LocalExpManager`. `tests/bist/test_security_boundary.py` reads the source of `qlib_bist` and fails if it imports pickle-like loaders or network clients, passes `trusted` or `weights_only`, or starts Qlib any other way.
@@ -50,6 +54,8 @@ Trained models are never pickled. `models/portable.py` writes and reads them as 
 | The bot changes Windows | It installs nothing. Autostart is described for the user to do by hand |
 
 Anyone who can write to `var/paper` can change results. The bot protects against mistakes, not against its owner.
+
+**Failure tests.** Tests cover a process that is killed in the middle of a cycle, restart, interrupted jobs, a second run at the same time, an unreachable or exhausted price service, stale, missing and wrong prices, a halt across restart and restore, damaged or foreign databases, changed models and snapshots, and mixing of demo and real data. A power failure while Windows writes to the disk was not tested; SQLite is designed for it, and there is a copy for every session.
 
 ## News and notifications
 
