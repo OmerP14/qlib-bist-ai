@@ -121,6 +121,7 @@ client = [
 [tool.setuptools]
 packages = [
   "qlib",
+  "qlib_bist",
 ]
 license-files = []
 

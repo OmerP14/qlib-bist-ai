@@ -10,8 +10,13 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   build:
+    # Downloads example data without a checksum: skipped in forks.
+    if: github.repository == 'microsoft/qlib'
     timeout-minutes: 120
     env:
       MLFLOW_ALLOW_FILE_STORE: "true"

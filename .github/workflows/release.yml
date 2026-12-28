@@ -10,6 +10,8 @@ permissions:
 
 jobs:
   release:
+    # Upstream maintenance job: skipped in forks.
+    if: github.repository == 'microsoft/qlib'
     runs-on: ubuntu-latest
     outputs:
       release_created: ${{ steps.release_please.outputs.release_created }}
@@ -23,6 +25,8 @@ jobs:
           release-type: simple
 
   deploy_with_manylinux:
+    # Upstream maintenance job: skipped in forks.
+    if: github.repository == 'microsoft/qlib'
     needs: release
     permissions:
       contents: write
@@ -63,6 +67,8 @@ jobs:
           twine upload --repository-url https://test.pypi.org/legacy/ dist/pyqlib-*-manylinux*.whl --verbose
 
   deploy_with_bdist_wheel:
+    # Upstream maintenance job: skipped in forks.
+    if: github.repository == 'microsoft/qlib'
     needs: release
     runs-on: ${{ matrix.os }}
     strategy:

@@ -1,0 +1,51 @@
+# Architecture
+
+## Layers
+
+```text
+qlib_bist/            our extension
+  config/             Qlib initialisation and local experiment tracking   implemented
+  security/           guards for files, configurations and hosts          implemented
+  data/ models/ strategies/ backtesting/ risk/ portfolio/ dashboard/      placeholders
+qlib/                 upstream Microsoft Qlib
+requirements/         our locked environment
+tests/bist/           our offline tests
+var/                  local runtime state, ignored by Git
+```
+
+Intended data flow (planned):
+
+```text
+Market data -> Validation -> Features -> Models -> Signals -> Risk -> Paper trading -> Reports
+```
+
+## Runtime
+
+`init_qlib(provider_uri)` starts Qlib with these choices:
+
+| Choice | Reason |
+|---|---|
+| The data directory must exist | Qlib only logs an error, and its default points at an example dataset |
+| Region `us` | Avoids the Chinese lot size and price limit. It is a neutral placeholder, not a model of BIST |
+| Expression and dataset caches off | No Redis, and no unrestricted pickle cache on disk |
+| SQLite tracking through `LocalExpManager` | MLflow has deprecated the file store; artifact location stays explicit |
+| `LocalRecorder` for every run | No source changes, arguments or environment in records; no unrestricted unpickling |
+
+## Changes to upstream files
+
+Keep this list complete. It is what can conflict when merging upstream.
+
+| File | Change |
+|---|---|
+| `qlib/strategy/base.py` | The RL interpreter import moved into `RLIntStrategy`, so ordinary strategies no longer need the unmaintained `gym` package |
+| `pyproject.toml` | `qlib_bist` added to `packages` |
+| `.gitignore` | Project entries appended |
+| `.github/workflows/release.yml`, `stale.yml`, `test_*.yml` | Jobs run only in `microsoft/qlib` |
+| `.github/workflows/lint_title.yml`, `test_*.yml` | `permissions: contents: read` |
+| `README.md` | Moved to `docs/upstream/README.md`, with relative links adjusted |
+
+## Known limits for later phases
+
+- Qlib does not model T+2 settlement, price steps or BIST market segments.
+- BIST price limits differ by market: 20% in Yıldız, 15% in Ana, 10% in Alt, YİP and PÖİP ([procedure, revision of 2026-12-18](https://borsaistanbul.com/files/pay-piyasasi-proseduru.pdf), section 5.1.11).
+- Qlib annualises daily results with 238 days and sums returns by default. Pass `N` and `mode` explicitly.

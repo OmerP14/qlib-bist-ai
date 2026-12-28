@@ -1,0 +1,41 @@
+# Direct runtime dependencies of the Qlib BIST AI environment.
+#
+# This list replaces the upstream dependency set in pyproject.toml: Qlib itself
+# is installed with --no-deps, so only what is listed here (and locked in
+# bist.lock) reaches the environment. See docs/development/dependencies.md.
+
+# --- Numerical stack (bounds follow .github/ci/test-requirements.txt) ---
+numpy<2.0.0
+pandas>=2.2,<3
+scipy<=1.15.3
+scikit-learn
+cvxpy
+
+# --- Experiment tracking: client only, no Flask server or UI ---
+# Upstream caps mlflow<3.13, a range with published advisories fixed in 3.13-3.18.
+mlflow-skinny>=3.19,<4
+sqlalchemy>=2,<3
+alembic<2
+
+# --- Imported unconditionally by the Qlib core ---
+dill
+# Upstream caps filelock<3.30 because newer releases reject forks while another
+# thread owns a lock (Linux fork + RL DataQueue, neither used here). That range
+# has 36 published CVEs, fixed by 4.3.0, so the cap is deliberately not followed.
+filelock>=4.3,<5
+fire
+jinja2
+joblib
+packaging
+pydantic-settings
+pymongo
+python-redis-lock
+# Required by upstream; Qlib and our data layer read Parquet with it.
+pyarrow
+pyyaml
+redis
+requests
+ruamel.yaml>=0.17.38
+setuptools-scm
+tqdm
+typing-extensions

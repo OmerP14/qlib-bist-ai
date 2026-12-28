@@ -1,0 +1,14 @@
+# Development and test tools. Installed together with bist.lock.
+-c bist.lock
+
+pytest
+# Imported by qlib.tests, which upstream unit tests use.
+loguru
+
+# Build backend for the two Cython extensions. Locked here because the local
+# build runs with --no-build-isolation.
+cython
+setuptools
+wheel
+numpy
+setuptools-scm

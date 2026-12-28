@@ -6,6 +6,8 @@ on:
 
 jobs:
   stale:
+    # Upstream maintenance job: skipped in forks.
+    if: github.repository == 'microsoft/qlib'
 
     runs-on: ubuntu-latest
 

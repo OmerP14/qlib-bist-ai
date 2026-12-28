@@ -1,0 +1,47 @@
+# Security findings
+
+Status as of 2026-12-28, for upstream commit `8a165037` plus our changes. This is a review of known risks, not a statement that the software is safe.
+
+## Resolved or removed from the runtime
+
+| Finding | Resolution |
+|---|---|
+| Vulnerable MLflow range | `mlflow-skinny` 3.19, no server component |
+| Vulnerable filelock range | filelock 4.7 |
+| Unsafe checkpoint loading in `qlib.rl` | RL packages are not installed; the module cannot be imported |
+| Outdated pins in `examples/` | Not installed |
+| Release and stale workflows in the fork | Jobs are skipped outside `microsoft/qlib` |
+| Workflows without explicit permissions | Read-only token |
+| Upstream test workflows download example data without a checksum | Jobs are skipped outside `microsoft/qlib`. `bist.yml` replaces them and uses synthetic data only |
+| `git diff`, `git status`, command line and `_QLIB_*` variables copied into experiment records | `LocalRecorder` records only the commit and whether the tree was modified |
+| Artifacts loaded with `trusted=True` or a custom unpickler | `LocalRecorder` refuses both, for new and existing runs |
+| Configurations naming `.pkl` or `.h5` files, which Qlib opens without restrictions | Rejected by `load_trusted_config` |
+
+## Open
+
+The unsafe code below still exists in `qlib/`. Our guards only help code that uses them.
+
+| Risk | Location | Current control |
+|---|---|---|
+| `Serializable.load` runs arbitrary code by default | `qlib/utils/serial.py` | Project rule: use `load_verified_pickle` |
+| Unrestricted `pd.read_pickle` | `qlib/data/cache.py`, `qlib/utils/__init__.py` | Disk caches are off in `init_qlib` |
+| `qrun` renders templates, logs the environment variables they name, and imports any package | `qlib/cli/run.py` | Project rule: use `load_trusted_config` |
+| Example data is downloaded without a checksum | `qlib/tests/data.py` | Project rule; blocked in tests by the offline plugin |
+| LightGBM CVE-2026-92786, no fixed release | Not installed | Decide before Phase 5 |
+| An old token-like string in Git history | `qlib/tests/data.py`, commit `21f0b394` | From public upstream history; not ours, and not tested for validity |
+
+## How the boundary is enforced
+
+There is no command-line program or service yet. Application code enters Qlib through `init_qlib()`, which always installs `LocalExpManager`. `tests/bist/test_security_boundary.py` reads the source of `qlib_bist` and fails if it imports pickle-like loaders or network clients, passes `trusted` or `weights_only`, or starts Qlib any other way.
+
+What this does not cover:
+
+- Code that imports `qlib` or `mlflow` directly, including the installed `qrun` command, bypasses all of it.
+- `LocalRecorder` recognises credentials by parameter name and by passwords in URLs. A secret stored under a harmless name, or inside a saved object, is not detected.
+- MLflow adds the operating system user name and the script path to each run. They stay in `var/`.
+
+`load_trusted_config` narrows what a configuration can do, but it is not a sandbox. Allowed packages contain functions that read files.
+
+## Reporting
+
+The root `SECURITY.md` belongs to upstream and applies to Qlib itself. Do not send issues in `qlib_bist` to Microsoft; report them privately to the owner of this repository.

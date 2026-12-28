@@ -52,3 +52,19 @@ node_modules/
 ./pretrain
 .idea/
 .aider*
+
+# --- Qlib BIST AI ---
+.venv/
+.env.*
+!.env.example
+*.db
+*.sqlite*
+*.log
+# Trained models and checkpoints are never committed (see docs/security)
+*.pt
+*.pth
+*.ckpt
+*.joblib
+*.onnx
+# Local research data, experiment runs and caches
+/var/

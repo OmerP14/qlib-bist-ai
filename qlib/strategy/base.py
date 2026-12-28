@@ -9,12 +9,12 @@ if TYPE_CHECKING:
     from qlib.backtest.exchange import Exchange
     from qlib.backtest.position import BasePosition
     from qlib.backtest.executor import BaseExecutor
+    from qlib.rl.interpreter import ActionInterpreter, StateInterpreter
 
 from typing import Tuple
 
 from ..backtest.decision import BaseTradeDecision
 from ..backtest.utils import CommonInfrastructure, LevelInfrastructure, TradeCalendarManager
-from ..rl.interpreter import ActionInterpreter, StateInterpreter
 from ..utils import init_instance_by_config
 
 __all__ = ["BaseStrategy", "RLStrategy", "RLIntStrategy"]
@@ -283,6 +283,9 @@ class RLIntStrategy(RLStrategy, metaclass=ABCMeta):
         end_time : Union[str, pd.Timestamp], optional
             end time of trading, by default None
         """
+        # Imported here so that non-RL strategies do not require gym.
+        from ..rl.interpreter import ActionInterpreter, StateInterpreter  # pylint: disable=C0415
+
         super(RLIntStrategy, self).__init__(policy, outer_trade_decision, level_infra, common_infra, **kwargs)
 
         self.policy = policy
