@@ -31,7 +31,8 @@ pydantic-settings
 pymongo
 python-redis-lock
 # Required by upstream; Qlib and our data layer read Parquet with it.
-pyarrow
+# Releases from 26 on refuse to import with NumPy 1.x, but do not declare it.
+pyarrow<26
 pyyaml
 redis
 requests

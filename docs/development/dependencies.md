@@ -22,7 +22,7 @@
 | jupyter | Required | Not installed | No, never imported by `qlib/` | Large attack surface |
 | nbconvert | Required | Not installed | No, never imported by `qlib/` | Same |
 
-An eighth difference, `pyarrow`, was real: Qlib's `StaticDataLoader` needs it to read Parquet. It is now installed.
+An eighth difference, `pyarrow`, was real: Qlib's `StaticDataLoader` needs it to read Parquet. It is now installed, below version 26: newer releases fail to import with NumPy 1.x, and neither `uv` nor `pip check` detects this because the package does not declare it.
 
 Optional upstream packages that are also absent: torch, tianshou, xgboost, catboost, plotly, arctic and python-socketio. Without them, 124 modules of `qlib` import normally and 48 do not. The 48 cover RL, PyTorch, LightGBM, XGBoost and CatBoost models, plots, the client/server mode, and two modules that are broken upstream (`qlib.contrib.online.online_model` and `operator`). None is imported by `qlib_bist`.
 

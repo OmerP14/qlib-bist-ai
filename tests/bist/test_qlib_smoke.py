@@ -142,3 +142,12 @@ def test_unrestricted_artifact_loading_is_disabled_on_every_path(runtime):
         assert recorder.load_object("a.pkl") == [1]
         with pytest.raises(ValueError, match="disabled"):
             recorder.load_object("a.pkl", trusted=True)
+
+
+def test_qlib_reads_parquet(tmp_path):
+    from qlib.data.dataset.loader import StaticDataLoader
+
+    index = pd.MultiIndex.from_product([pd.date_range("2024-01-01", periods=3), ["SYN0"]], names=["datetime", "instrument"])
+    frame = pd.DataFrame({("feature", "close"): [1.0, 2.0, 3.0]}, index=index)
+    frame.to_parquet(tmp_path / "data.parquet")
+    pd.testing.assert_frame_equal(StaticDataLoader(str(tmp_path / "data.parquet")).load(), frame)
