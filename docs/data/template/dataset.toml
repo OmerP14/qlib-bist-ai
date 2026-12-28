@@ -1,0 +1,22 @@
+# Describes the dataset in this directory. All entries are required unless marked optional.
+# The rows in this template are invented. Replace them, and only then set is_synthetic to false.
+
+market = "BIST"                          # BIST, NASDAQ, NYSE or US
+provider = "Example"                     # who published the data
+source = "Invented rows for the import template"
+retrieved_at = 2026-12-28T12:00:00+03:00 # with time zone
+authorisation = "Written for this repository" # why you may store and use this data
+redistribution_allowed = true            # may you pass it on? If in doubt: false
+is_synthetic = true                      # true for anything that is not real market data
+
+# Optional:
+# terms_url = "https://..."
+
+# Optional: refuse files that differ from these digests.
+# [sha256]
+# "daily_prices.csv" = "..."
+
+# Optional, US markets only, instead of trading_calendar.csv. Covers 2024 to 2027.
+# [builtin_calendar]
+# start = 2024-01-01
+# end = 2024-12-31

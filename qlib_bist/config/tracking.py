@@ -11,11 +11,12 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from mlflow.exceptions import MlflowException
+from qlib.config import C
 from qlib.workflow.exp import MLflowExperiment
 from qlib.workflow.expm import ExpAlreadyExistError, MLflowExpManager
 from qlib.workflow.recorder import MLflowRecorder
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+from .paths import REPOSITORY_ROOT
 
 _SECRET_NAME = re.compile(
     r"(?:^|[^a-z])(?:password|passwd|pwd|secret|token|credentials?|api[_-]?key|private[_-]?key)(?:$|[^a-z])",
@@ -37,6 +38,11 @@ def _reject_secrets(values: Dict[str, Any]) -> None:
 
 class LocalRecorder(MLflowRecorder):
     """Recorder that stores no local source, command line or environment, and never unpickles freely."""
+
+    def start_run(self) -> Any:
+        run = super().start_run()
+        self.set_tags(**C["bist_run_tags"])  # which data the run used, and whether it is synthetic
+        return run
 
     def _log_uncommitted_code(self) -> None:
         """Record which commit ran and whether the tree was modified, but not the changes themselves."""

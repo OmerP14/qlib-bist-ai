@@ -5,12 +5,12 @@ be used. A warning needs a person to look at it, because it can be legitimate: a
 missing price, for example, may be a trading halt.
 """
 
-from typing import Mapping, Optional
+from typing import List, Mapping, Optional, Tuple
 
 import duckdb
 import pyarrow as pa
 
-from .schemas import KEYS, MARKET_TIMEZONE, QUALITY_REPORT_SCHEMA, MarketData
+from .schemas import KEYS, QUALITY_REPORT_SCHEMA, MarketData
 
 _INTERVAL_TABLES = {
     "instruments": "instrument_id",
@@ -68,37 +68,6 @@ _CHECKS = [
         WHERE c.session_type <> 'closed' AND p.date IS NULL""",
     ),
     (
-        "daily_prices",
-        "unexplained_price_jump",
-        "warning",
-        # Without a segment or limit row there is nothing to compare with; see limit_unknown.
-        f"""WITH moves AS (
-            SELECT instrument_id, date, close, lag(close) OVER w AS previous, lag(date) OVER w AS previous_date
-            FROM daily_prices WINDOW w AS (PARTITION BY instrument_id ORDER BY date))
-        SELECT m.instrument_id, m.date, format('close moved {{:.1f}}%, limit is {{:.0f}}%, no corporate action',
-                                               100 * (m.close / m.previous - 1), 100 * l.limit_ratio)
-        FROM moves m
-        JOIN market_segments s ON s.instrument_id = m.instrument_id
-            AND m.date >= s.valid_from AND (s.valid_to IS NULL OR m.date < s.valid_to)
-        JOIN price_limits l ON l.segment = s.segment
-            AND m.date >= l.valid_from AND (l.valid_to IS NULL OR m.date < l.valid_to)
-        WHERE m.previous > 0 AND abs(m.close / m.previous - 1) > l.limit_ratio + {_LIMIT_TOLERANCE}
-          AND NOT EXISTS (SELECT 1 FROM corporate_actions a WHERE a.instrument_id = m.instrument_id
-                          AND a.ex_date > m.previous_date AND a.ex_date <= m.date)""",
-    ),
-    (
-        "price_limits",
-        "limit_unknown",
-        "warning",
-        """SELECT p.instrument_id, min(p.date), format('no segment or price limit for {} prices', count(*))
-        FROM daily_prices p WHERE NOT EXISTS (
-            SELECT 1 FROM market_segments s JOIN price_limits l USING (segment)
-            WHERE s.instrument_id = p.instrument_id
-            AND p.date >= s.valid_from AND (s.valid_to IS NULL OR p.date < s.valid_to)
-            AND p.date >= l.valid_from AND (l.valid_to IS NULL OR p.date < l.valid_to))
-        GROUP BY p.instrument_id""",
-    ),
-    (
         "trading_calendar",
         "calendar_gap",
         "error",
@@ -110,7 +79,7 @@ _CHECKS = [
         "trading_calendar",
         "invalid_session_times",
         "error",
-        # Casting a zoned timestamp to a date uses the connection's time zone, which is set to Istanbul.
+        # Casting a zoned timestamp to a date uses the connection's time zone, which is the market's.
         """SELECT NULL, date, 'session times are missing, unexpected, reversed or on another date'
         FROM trading_calendar
         WHERE CASE WHEN session_type = 'closed' THEN open_at IS NOT NULL OR close_at IS NOT NULL
@@ -149,6 +118,64 @@ _CHECKS = [
         """SELECT NULL, NULL, 'synthetic and real sources must not be combined'
         FROM provenance HAVING count(DISTINCT is_synthetic) > 1""",
     ),
+    (
+        "daily_prices",
+        "price_without_volume",
+        "warning",
+        "SELECT instrument_id, date, 'the price changed during a session with no volume' FROM daily_prices "
+        "WHERE volume = 0 AND high > low AND instrument_id NOT IN "
+        "(SELECT instrument_id FROM instruments WHERE kind = 'index')",
+    ),
+    (
+        "corporate_actions",
+        "no_corporate_actions",
+        "warning",
+        """SELECT NULL, NULL, 'no corporate actions at all; splits and dividends would look like losses'
+        FROM corporate_actions HAVING count(*) = 0""",
+    ),
+    (
+        "index_membership",
+        "no_index_membership",
+        "warning",
+        """SELECT NULL, NULL, 'no index membership; an unbiased index universe is not possible'
+        FROM index_membership HAVING count(*) = 0""",
+    ),
+]
+
+# For markets with daily price limits.
+_LIMIT_CHECKS = [
+    (
+        "daily_prices",
+        "unexplained_price_jump",
+        "warning",
+        # Without a segment or limit row there is nothing to compare with; see limit_unknown.
+        f"""WITH moves AS (
+            SELECT instrument_id, date, close, lag(close) OVER w AS previous, lag(date) OVER w AS previous_date
+            FROM daily_prices WINDOW w AS (PARTITION BY instrument_id ORDER BY date))
+        SELECT m.instrument_id, m.date, format('close moved {{:.1f}}%, limit is {{:.0f}}%, no corporate action',
+                                               100 * (m.close / m.previous - 1), 100 * l.limit_ratio)
+        FROM moves m
+        JOIN market_segments s ON s.instrument_id = m.instrument_id
+            AND m.date >= s.valid_from AND (s.valid_to IS NULL OR m.date < s.valid_to)
+        JOIN price_limits l ON l.segment = s.segment
+            AND m.date >= l.valid_from AND (l.valid_to IS NULL OR m.date < l.valid_to)
+        WHERE m.previous > 0 AND abs(m.close / m.previous - 1) > l.limit_ratio + {_LIMIT_TOLERANCE}
+          AND NOT EXISTS (SELECT 1 FROM corporate_actions a WHERE a.instrument_id = m.instrument_id
+                          AND a.ex_date > m.previous_date AND a.ex_date <= m.date)""",
+    ),
+    (
+        "price_limits",
+        "limit_unknown",
+        "warning",
+        """SELECT p.instrument_id, min(p.date), format('no segment or price limit for {} prices', count(*))
+        FROM daily_prices p WHERE p.instrument_id NOT IN (SELECT instrument_id FROM instruments WHERE kind = 'index')
+        AND NOT EXISTS (
+            SELECT 1 FROM market_segments s JOIN price_limits l USING (segment)
+            WHERE s.instrument_id = p.instrument_id
+            AND p.date >= s.valid_from AND (s.valid_to IS NULL OR p.date < s.valid_to)
+            AND p.date >= l.valid_from AND (l.valid_to IS NULL OR p.date < l.valid_to))
+        GROUP BY p.instrument_id""",
+    ),
 ]
 
 
@@ -156,8 +183,23 @@ class DataQualityError(ValueError):
     """The data has at least one error-level finding."""
 
 
-def connect(tables: Mapping[str, pa.Table]) -> duckdb.DuckDBPyConnection:
-    """Open an in-memory database on ``tables`` that cannot reach files, the network or extensions."""
+def _large_move_check(threshold: float) -> Tuple[str, str, str, str]:
+    """For markets without price limits, where only the size of a move can hint at a missing split."""
+    return (
+        "daily_prices",
+        "large_price_move",
+        "warning",
+        f"""SELECT m.instrument_id, m.date, format('close moved {{:.1f}}%, no corporate action', 100 * (close / previous - 1))
+        FROM (SELECT instrument_id, date, close, lag(close) OVER w AS previous, lag(date) OVER w AS previous_date
+              FROM daily_prices WINDOW w AS (PARTITION BY instrument_id ORDER BY date)) m
+        WHERE previous > 0 AND abs(close / previous - 1) > {threshold:f}
+          AND NOT EXISTS (SELECT 1 FROM corporate_actions a WHERE a.instrument_id = m.instrument_id
+                          AND a.ex_date > m.previous_date AND a.ex_date <= m.date)""",
+    )
+
+
+def connect(data: MarketData) -> duckdb.DuckDBPyConnection:
+    """Open an in-memory database on ``data`` that cannot reach files, the network or extensions."""
     connection = duckdb.connect(
         config={
             "autoinstall_known_extensions": "false",
@@ -165,8 +207,8 @@ def connect(tables: Mapping[str, pa.Table]) -> duckdb.DuckDBPyConnection:
             "enable_external_access": "false",
         }
     )
-    connection.execute(f"SET TimeZone = '{MARKET_TIMEZONE}'")
-    for name, table in tables.items():
+    connection.execute(f"SET TimeZone = '{data.market.timezone}'")
+    for name, table in data.tables().items():
         connection.register(name, table)
     connection.execute("SET lock_configuration = true")
     return connection
@@ -178,7 +220,8 @@ def check_quality(data: MarketData, *, index_sizes: Optional[Mapping[str, int]] 
     ``index_sizes`` gives the number of members an index must have, such as
     ``{"XU100": 100}``. It reveals errors in a reconstructed membership history.
     """
-    checks = list(_CHECKS)
+    checks: List[Tuple[str, str, str, str]] = list(_CHECKS)
+    checks += _LIMIT_CHECKS if data.market.has_price_limits else [_large_move_check(data.market.review_move)]
     for name, key in KEYS.items():
         columns = " || ' ' || ".join(f"{column}::VARCHAR" for column in key)
         checks.append(
@@ -212,7 +255,7 @@ def check_quality(data: MarketData, *, index_sizes: Optional[Mapping[str, int]] 
                 WHERE valid_to <= valid_from OR next_from < valid_to OR (valid_to IS NULL AND next_from IS NOT NULL)""",
             )
         )
-    with connect(data.tables()) as database:
+    with connect(data) as database:
         findings = [
             (dataset, check, severity, *row)
             for dataset, check, severity, query in checks

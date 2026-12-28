@@ -20,7 +20,7 @@ class SurvivorshipBiasError(ValueError):
 
 def members_on(data: MarketData, index_code: str, day: date) -> FrozenSet[str]:
     """Return the instruments in the index on ``day``."""
-    with connect(data.tables()) as database:
+    with connect(data) as database:
         rows = database.execute(
             """SELECT instrument_id FROM index_membership
             WHERE index_code = ? AND valid_from <= ? AND (valid_to IS NULL OR ? < valid_to)""",
@@ -74,7 +74,7 @@ def describe_universe(
     others = sum(row["severity"] == "error" and row["check"] != "unexpected_member_count" for row in report)
     if others:
         problems.append(f"the data has {others} quality errors")
-    with connect(data.tables()) as database:
+    with connect(data) as database:
         days, sessions = database.execute(
             """SELECT count(*), count(*) FILTER (session_type <> 'closed')
             FROM trading_calendar WHERE date BETWEEN ? AND ?""",

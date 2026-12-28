@@ -26,14 +26,16 @@ The unsafe code below still exists in `qlib/`. Our guards only help code that us
 | `Serializable.load` runs arbitrary code by default | `qlib/utils/serial.py` | Project rule: use `load_verified_pickle` |
 | Unrestricted `pd.read_pickle` | `qlib/data/cache.py`, `qlib/utils/__init__.py` | Disk caches are off in `init_qlib` |
 | `qrun` renders templates, logs the environment variables they name, and imports any package | `qlib/cli/run.py` | Project rule: use `load_trusted_config` |
-| Market data used outside its licence | Any future provider | `collect` requires confirmed permission; data stays in `var/` |
+| Market data used outside its licence | Any provider or import | `collect` requires confirmed permission; imports require a stated authorisation, which cannot be checked; data stays in `var/` |
 | Example data is downloaded without a checksum | `qlib/tests/data.py` | Project rule; blocked in tests by the offline plugin |
 | LightGBM CVE-2026-92786, no fixed release | Not installed | Decide before Phase 5 |
 | An old token-like string in Git history | `qlib/tests/data.py`, commit `21f0b394` | From public upstream history; not ours, and not tested for validity |
 
 ## How the boundary is enforced
 
-There is no command-line program or service yet. Application code enters Qlib through `init_qlib()`, which always installs `LocalExpManager`. `tests/bist/test_security_boundary.py` reads the source of `qlib_bist` and fails if it imports pickle-like loaders or network clients, passes `trusted` or `weights_only`, or starts Qlib any other way.
+Application code enters Qlib through `init_qlib()`, which always installs `LocalExpManager`. `tests/bist/test_security_boundary.py` reads the source of `qlib_bist` and fails if it imports pickle-like loaders or network clients, passes `trusted` or `weights_only`, or starts Qlib any other way.
+
+The data command line, `python -m qlib_bist.data`, reads only CSV, Parquet and TOML, with size limits, and never follows links out of the dataset directory. `init_qlib()` refuses Qlib data that `export_qlib()` did not write. Only `data/twelve_data.py` may use the network: HTTPS to one fixed address, no redirects, no proxy settings from the environment, and the API key only in a request header.
 
 What this does not cover:
 

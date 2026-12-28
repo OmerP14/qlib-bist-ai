@@ -6,8 +6,10 @@
 qlib_bist/            our extension
   config/             Qlib initialisation and local experiment tracking   implemented
   security/           guards for files, configurations and hosts          implemented
-  data/               schemas, quality checks, storage, index membership implemented, no real source
-  models/ strategies/ backtesting/ risk/ portfolio/ dashboard/      placeholders
+  markets.py          currency, calendar and rules of each market         implemented
+  data/               import, checks, storage, Qlib conversion            implemented
+  strategies/         baseline rules                                     implemented
+  models/ backtesting/ risk/ portfolio/ dashboard/      placeholders
 qlib/                 upstream Microsoft Qlib
 requirements/         our locked environment
 tests/bist/           our offline tests
@@ -16,7 +18,7 @@ var/                  local runtime state, ignored by Git
 
 The data layer does not import Qlib and is described in [market data layer](../data/schemas.md).
 
-Intended data flow (validation is implemented, the rest is planned):
+Intended data flow (implemented up to validation and the conversion for Qlib; the rest is planned):
 
 ```text
 Market data -> Validation -> Features -> Models -> Signals -> Risk -> Paper trading -> Reports
@@ -28,8 +30,8 @@ Market data -> Validation -> Features -> Models -> Signals -> Risk -> Paper trad
 
 | Choice | Reason |
 |---|---|
-| The data directory must exist | Qlib only logs an error, and its default points at an example dataset |
-| Region `us` | Avoids the Chinese lot size and price limit. It is a neutral placeholder, not a model of BIST |
+| Only data written by `export_qlib`, with matching digests | Keeps unchecked data out. Qlib's default points at an example dataset |
+| Region `us` | Avoids the Chinese lot size and price limit. It is a neutral placeholder for every market; rules come from `markets.py` |
 | Expression and dataset caches off | No Redis, and no unrestricted pickle cache on disk |
 | SQLite tracking through `LocalExpManager` | MLflow has deprecated the file store; artifact location stays explicit |
 | `LocalRecorder` for every run | No source changes, arguments or environment in records; no unrestricted unpickling |

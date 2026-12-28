@@ -1,12 +1,13 @@
-"""Table schemas for BIST market data.
+"""Table schemas for market data. One ``MarketData`` holds one market.
 
 Conventions used by every table:
 
-- Prices are raw, as traded, in Turkish lira. Adjusted prices are derived later
+- Prices are raw, as traded, in the currency of the market. Adjusted prices are derived later
   from ``corporate_actions`` and are never stored as if they were observations.
 - Validity intervals are half-open: ``valid_from`` is included, ``valid_to`` is
   not, and a null end means "still valid".
-- Dates are Istanbul trading dates. Timestamps carry a time zone.
+- Dates are trading dates on the exchange. Timestamps are stored in UTC, and must
+  carry a time zone when they come in.
 - ``announced_at`` is when the public could first know a fact. Research code must
   filter on it to avoid look-ahead bias.
 - ``provenance_id`` links each row to the source it came from.
@@ -18,14 +19,13 @@ from typing import Dict, Tuple
 import pyarrow as pa
 import pyarrow.compute as pc
 
-MARKET_TIMEZONE = "Europe/Istanbul"
+from qlib_bist.markets import MarketSpec
 
+INSTRUMENT_KINDS = ("share", "etf", "index")
 SESSION_TYPES = ("full", "half", "closed")
 ACTION_TYPES = ("split", "bonus_issue", "rights_issue", "cash_dividend", "merger", "demerger")
-SEGMENTS = ("yildiz", "ana", "alt", "yip", "poip")
 
 _UTC = pa.timestamp("us", tz="UTC")
-_LOCAL = pa.timestamp("us", tz=MARKET_TIMEZONE)
 
 
 class SchemaError(ValueError):
@@ -49,6 +49,8 @@ SCHEMAS: Dict[str, pa.Schema] = {
     "instruments": _schema(
         instrument_id=_required(pa.string()),
         symbol=_required(pa.string()),
+        exchange=_required(pa.string()),  # ISO 10383 code, one of the market's exchanges
+        kind=_required(pa.string()),  # indices have prices but cannot be traded
         name=_required(pa.string()),
         isin=_optional(pa.string()),
         valid_from=_required(pa.date32()),
@@ -63,15 +65,15 @@ SCHEMAS: Dict[str, pa.Schema] = {
         low=_required(pa.float64()),
         close=_required(pa.float64()),
         volume=_required(pa.int64()),  # shares
-        turnover=_optional(pa.float64()),  # lira
+        turnover=_optional(pa.float64()),  # in the market's currency
         provenance_id=_required(pa.string()),
     ),
     # Every calendar day, including closed ones, so that a gap is detectable.
     "trading_calendar": _schema(
         date=_required(pa.date32()),
         session_type=_required(pa.string()),
-        open_at=_optional(_LOCAL),
-        close_at=_optional(_LOCAL),
+        open_at=_optional(_UTC),
+        close_at=_optional(_UTC),
         provenance_id=_required(pa.string()),
     ),
     "corporate_actions": _schema(
@@ -81,8 +83,8 @@ SCHEMAS: Dict[str, pa.Schema] = {
         announced_at=_required(_UTC),
         ex_date=_required(pa.date32()),
         share_ratio=_optional(pa.float64()),  # shares held after, per share held before
-        cash_per_share=_optional(pa.float64()),  # gross, lira
-        subscription_price=_optional(pa.float64()),  # rights issues, lira
+        cash_per_share=_optional(pa.float64()),  # gross
+        subscription_price=_optional(pa.float64()),  # rights issues
         provenance_id=_required(pa.string()),
     ),
     "index_membership": _schema(
@@ -135,8 +137,7 @@ KEYS: Dict[str, Tuple[str, ...]] = {
 _ALLOWED_VALUES = {
     ("trading_calendar", "session_type"): SESSION_TYPES,
     ("corporate_actions", "action_type"): ACTION_TYPES,
-    ("market_segments", "segment"): SEGMENTS,
-    ("price_limits", "segment"): SEGMENTS,
+    ("instruments", "kind"): INSTRUMENT_KINDS,
 }
 
 # Output of the quality checks; stored next to the data it describes.
@@ -170,16 +171,21 @@ def conform(name: str, table: pa.Table) -> pa.Table:
         raise SchemaError(f"{name}: {error}") from error
     for (dataset, column), allowed in _ALLOWED_VALUES.items():
         if dataset == name:
-            unknown = set(pc.unique(table[column]).to_pylist()) - set(allowed)
-            if unknown:
-                raise SchemaError(f"{name}.{column}: unknown values {sorted(unknown)}")
+            _require_values(name, column, table, allowed)
     return table
+
+
+def _require_values(name: str, column: str, table: pa.Table, allowed: Tuple[str, ...]) -> None:
+    unknown = set(pc.unique(table[column]).to_pylist()) - set(allowed)
+    if unknown:
+        raise SchemaError(f"{name}.{column}: unknown values {sorted(unknown)}")
 
 
 @dataclass(frozen=True)
 class MarketData:
-    """One consistent set of tables. Every table is checked against its schema on creation."""
+    """One consistent set of tables for one market. Every table is checked against its schema on creation."""
 
+    market: MarketSpec
     instruments: pa.Table
     daily_prices: pa.Table
     trading_calendar: pa.Table
@@ -192,9 +198,12 @@ class MarketData:
     def __post_init__(self) -> None:
         for name, table in self.tables().items():
             object.__setattr__(self, name, conform(name, table))
+        _require_values("instruments", "exchange", self.instruments, self.market.exchanges)
+        for name in ("market_segments", "price_limits"):
+            _require_values(name, "segment", getattr(self, name), self.market.segments)
 
     def tables(self) -> Dict[str, pa.Table]:
-        return {field.name: getattr(self, field.name) for field in fields(self)}
+        return {field.name: getattr(self, field.name) for field in fields(self) if field.name != "market"}
 
     @property
     def is_synthetic(self) -> bool:

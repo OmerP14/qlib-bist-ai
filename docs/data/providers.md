@@ -1,23 +1,51 @@
 # Market data providers
 
-Research date: 2026-12-28. Only public pages were read. No account was created, nothing was bought, and no market data was collected. Terms are summarised by a non-lawyer; check them again before relying on them.
+Research date: 2026-12-28. Only public pages were read. No account was created, nothing was bought, and no price data was collected. Terms are summarised by a non-lawyer; check them again before relying on them.
 
 "Not verified" means that no primary source could be read, not that the answer is no.
 
 ## Conclusion
 
-**No free source was found whose terms clearly allow automated collection and storage of BIST share prices.** The project therefore has no real data provider yet.
+| Market | Recommendation | Cost |
+|---|---|---|
+| US (NASDAQ, NYSE) | **Twelve Data, free Basic plan**, through its official API. Implemented in `qlib_bist/data/twelve_data.py`, tested with a real key on 2026-12-28 | Free |
+| BIST | **No free source with clear permission was found.** Import files you are authorised to use, and ask Borsa İstanbul for permission | Free, if granted |
+
+For BIST, in order of preference:
 
 | Priority | Route | Cost | What is missing |
 |---|---|---|---|
-| 1 (recommended) | Borsa İstanbul's own daily bulletins and index notices, **with written permission** for personal, non-commercial research | Free to view | Permission to download automatically and store |
+| 1 | Borsa İstanbul's own daily bulletins and index notices, **with written permission** for personal, non-commercial research | Free to view | Permission to download automatically and store |
 | 2 | Borsa İstanbul DataStore, the official shop for historical data | Not verified | Price, licence and product list, visible only in a browser |
 | 3 | Twelve Data, Grow plan | USD 29 per month | Budget approval. History depth and delisted shares not verified |
-| Now | Synthetic data | Free | Nothing, but it says nothing about the market |
 
-Yahoo Finance is not recommended, although it is the usual choice: its terms prohibit automated access without permission.
+Yahoo Finance is not recommended for either market, although it is the usual choice: its terms prohibit automated access without permission. That the use is personal does not change this.
 
-## Comparison: prices
+## US market
+
+| Source | Official API | Personal research | Local storage | Free limits | Verdict |
+|---|---|---|---|---|---|
+| **Twelve Data Basic** | Yes | Yes: "Backtesting and research" is listed for personal use | Yes: "store Data solely for Internal Use", and data may be kept after the plan ends | 8 a minute, 800 a day, 5,000 days per request | **Usable** |
+| Alpha Vantage | Yes | Yes: "personal, non-commercial use", including research | Not mentioned | 25 a day; only the last 100 days are free | Too little history |
+| Tiingo Starter | Yes | Yes | **Prohibited** on the free plan | 500 symbols a month, 1,000 requests a day | Not usable |
+| Alpaca Basic | Yes | Data terms not verified | Not verified | 200 a minute, since 2016, IEX only for live data | Excluded: needs credentials from a broker |
+| Yahoo Finance | No | Automated access needs prior permission | Not stated | n/a | Not usable |
+| Stooq | No | Reported as personal use only; its terms page could not be read directly | Not verified | Reported to need a key obtained through a CAPTCHA | Not usable for automation |
+| Nasdaq Data Link, WIKI Prices | Yes | Described as public domain | Described as public domain | Ended in April 2018; reports differ on whether it still exists | Possible manual import, after checking |
+| Kaggle and Hugging Face datasets | No | Open licence labels, but the data mostly comes from Yahoo | The uploader cannot grant rights they do not have | n/a | Not usable |
+| SEC EDGAR | Yes | Yes | Yes | 10 requests a second | Company filings only, no prices |
+
+What the free Twelve Data plan does not give:
+
+- **Splits and dividends.** They must be imported separately. Reconstructing them by comparing adjusted and raw prices was rejected, because it would work around a limit of the plan.
+- **Delisted shares.** Not confirmed. Without them, a US universe has survivorship bias.
+- **Historical index members.** No source with verified rights was found.
+- **Known history depth.** Not stated for daily data. Prices from August 2020 were available for Apple.
+- **Permission to show or pass on the data.** Prices, charts and signals are for you alone.
+
+US holidays and half days for 2024 to 2027 come from official NYSE announcements and are built in.
+
+## BIST: prices
 
 | | Yahoo Finance / yfinance | Borsa İstanbul website | Borsa İstanbul DataStore | Twelve Data |
 |---|---|---|---|---|
@@ -38,7 +66,7 @@ Yahoo Finance is not recommended, although it is the usual choice: its terms pro
 
 A search result quoted DataStore end-of-day prices of 50 TL per market and month, with academic discounts. The page behind it could not be opened and has no known date, so do not rely on that figure.
 
-## Comparison: other sources
+## BIST: other sources
 
 | Source | Useful for | Access and terms |
 |---|---|---|
@@ -49,6 +77,7 @@ A search result quoted DataStore end-of-day prices of 50 TL per market and month
 | İş Yatırım website | Viewing prices | Copying prohibited; states that BIST data may not be republished |
 | EODHD | None | No Turkish exchange in its list |
 | Marketstack, Alpha Vantage, Financial Modeling Prep | Unknown | BIST coverage not verified |
+| [UCI Istanbul Stock Exchange](https://archive.ics.uci.edu/dataset/247/istanbul+stock+exchange) | None | CC BY 4.0, but index returns for 2009 to 2011 only |
 
 ## Historical BIST 100 membership
 
@@ -79,6 +108,7 @@ Until this is solved, no back-test on BIST 100 may be shown as unbiased. `descri
 - Yahoo: [terms](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html) (sections 2(d), 2(e), 2(h), 2(m)), [exchanges and delays](https://help.yahoo.com/kb/SLN2310.html), [historical data download](https://help.yahoo.com/kb/finance-app-for-web/download-historical-data-yahoo-finance-sln2311.html), [yfinance](https://github.com/ranaroussi/yfinance)
 - Borsa İstanbul: [copyright notice](https://www.borsaistanbul.com/telif-hakki-ve-cekince-ihbari), [historical data sales](https://www.borsaistanbul.com/veriler/gecmise-donuk-veri-satisi), [DataStore](https://datastore.borsaistanbul.com/), [daily bulletins](https://www.borsaistanbul.com/veriler/gunluk-bulten), [data products](https://www.borsaistanbul.com/veriler/veri-yayini/veri-yayin-urunleri), [fee table](https://www.borsaistanbul.com/files/borsa-istanbul-ucretlendirme-tablosu.pdf)
 - BIST indices: [notice archive](https://www.borsaistanbul.com/endeksler/endeks-duyurulari), [Q3 2013](https://www.borsaistanbul.com/duyuru/12189/2013-yili-ucuncu-uc-aylik-donemi-icin-bist-pay-endeksleri-kapsaminda-yer-alacak-paylarda-degisiklik-yapilmistir), [Q3 2018](https://www.borsaistanbul.com/duyuru/12512/2018-yili-ucuncu-uc-aylik-donemi-icin-bist-pay-endeksleri-kapsaminda-yer-alacak-paylarda-degisiklik-yapilmistir), [current members](https://www.borsaistanbul.com/files/endeks_agirlik_ds_genel.csv), [rules](https://www.borsaistanbul.com/files/bist-pd-agirlikli-pay-endeksleri-ks-tr-2026-ekim-temiz.pdf), [review calendar](https://www.borsaistanbul.com/endeksler/endeks-donemsel-takvimleri)
-- Twelve Data: [XIST](https://twelvedata.com/exchanges/XIST), [pricing](https://twelvedata.com/pricing), [terms](https://twelvedata.com/terms)
+- Twelve Data: [XIST](https://twelvedata.com/exchanges/XIST), [pricing](https://twelvedata.com/pricing), [terms](https://twelvedata.com/terms) (2.2, 2.3, 16), [what each plan allows](https://support.twelvedata.com/en/articles/18932660-how-you-can-use-the-data), [US data](https://support.twelvedata.com/en/articles/9935903-us-stock-market-data)
+- US market: [Alpha Vantage terms](https://www.alphavantage.co/terms_of_service/), [Tiingo terms](https://www.tiingo.com/tos) (1.6), [Alpaca](https://docs.alpaca.markets/docs/about-market-data-api), [WIKI Prices](https://data.nasdaq.com/databases/WIKIP), [SEC](https://www.sec.gov/search-filings/edgar-application-programming-interfaces), [NYSE calendar](https://ir.theice.com/press/news-details/2025/NYSE-Group-Announces-2026-2027-and-2028-Holiday-and-Early-Closings-Calendar/default.aspx)
 - KAP and MKK: [KAP REST API](https://kap.org.tr/tr/api/about/content-file/8a019492945fbe080194b26d8bed4873), [API Portal announcement](https://www.mkk.com.tr/haberler/mkk-api-portal-yayinda), [MKK copyright notice](https://www.mkk.com.tr/sites/default/files/2026-09/telif-hakki-ve-cekince-ihbari.pdf)
 - Others: [EVDS terms](https://evds3.tcmb.gov.tr/igmevdsms-dis/documents/showDocument?docId=18), [İş Yatırım](https://www.isyatirim.com.tr/tr-tr/analiz/hisse/Sayfalar/Tarihsel-Fiyat-Bilgileri.aspx), [EODHD exchanges](https://eodhd.com/list-of-stock-markets), [Marketstack](https://marketstack.com/pricing), [Alpha Vantage](https://www.alphavantage.co/documentation/)

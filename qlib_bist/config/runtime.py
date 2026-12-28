@@ -1,41 +1,33 @@
 """Local, offline-first initialisation of Qlib."""
 
 import os
-from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, Mapping
 
 from qlib_bist.security.network import require_loopback
 from qlib_bist.security.paths import PathLike
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+from .paths import RuntimePaths
 
 
-@dataclass(frozen=True)
-class RuntimePaths:
-    """Locations of local state. The default root, ``var/``, is ignored by Git."""
+def init_qlib(provider_uri: PathLike, *, paths: RuntimePaths = RuntimePaths(), kernels: int = 1) -> Mapping[str, Any]:
+    """Initialise Qlib with a data directory written by ``export_qlib`` and local experiment tracking.
 
-    root: Path = REPOSITORY_ROOT / "var"
+    Returns the manifest of the data, including its market, currency and whether it
+    is synthetic. The same facts are attached to every experiment run.
 
-    @property
-    def tracking_db(self) -> Path:
-        return self.root / "mlflow" / "tracking.db"
-
-    @property
-    def artifacts(self) -> Path:
-        return self.root / "mlflow" / "artifacts"
-
-
-def init_qlib(provider_uri: PathLike, *, paths: RuntimePaths = RuntimePaths(), kernels: int = 1) -> None:
-    """Initialise Qlib with a local data directory and local experiment tracking.
-
-    BIST rules are not modelled yet. The "us" region is used only because it has
-    no China-specific lot size or price limit; it is not a BIST approximation.
+    The "us" region is used for every market, only because it has no China-specific
+    lot size or price limit. Market rules come from ``qlib_bist.markets``.
     """
     data_dir = Path(provider_uri).expanduser().resolve()
     if not data_dir.is_dir():
         # Checked here because Qlib only logs an error, and its default points
         # at the upstream example dataset.
         raise FileNotFoundError(f"Qlib data directory does not exist: {data_dir}")
+
+    from qlib_bist.data.qlib_export import verify_export
+
+    manifest = verify_export(data_dir)
 
     # MLflow reads this at import time, so it is set before importing Qlib.
     os.environ["MLFLOW_DISABLE_TELEMETRY"] = "true"
@@ -60,3 +52,11 @@ def init_qlib(provider_uri: PathLike, *, paths: RuntimePaths = RuntimePaths(), k
             },
         },
     )
+    C["bist_run_tags"] = {
+        "data_label": manifest["label"],
+        "data_market": manifest["market"],
+        "data_currency": manifest["currency"],
+        "data_snapshot": manifest["snapshot"]["name"],
+        "data_snapshot_sha256": manifest["snapshot"]["manifest_sha256"],
+    }
+    return manifest

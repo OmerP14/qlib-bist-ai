@@ -1,5 +1,6 @@
 """Runtime configuration."""
 
-from .runtime import RuntimePaths, init_qlib
+from .paths import RuntimePaths
+from .runtime import init_qlib
 
 __all__ = ["RuntimePaths", "init_qlib"]

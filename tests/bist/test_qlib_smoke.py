@@ -6,34 +6,17 @@ import pytest
 
 
 @pytest.fixture(scope="module")
-def market(tmp_path_factory):
-    """A random-walk market written in Qlib's binary format."""
-    root = tmp_path_factory.mktemp("synthetic")
-    calendar = pd.bdate_range("2024-01-01", periods=80)
-    span = f"{calendar[0]:%Y-%m-%d}\t{calendar[-1]:%Y-%m-%d}"
-    symbols = [f"SYN{i}" for i in range(4)]
-    (root / "calendars").mkdir()
-    (root / "calendars" / "day.txt").write_text("\n".join(calendar.strftime("%Y-%m-%d")) + "\n")
-    (root / "instruments").mkdir()
-    (root / "instruments" / "all.txt").write_text("".join(f"{symbol}\t{span}\n" for symbol in symbols))
-    random = np.random.default_rng(0)
-    for symbol in symbols:
-        close = 50 * np.exp(np.cumsum(random.normal(0, 0.01, len(calendar))))
-        change = np.concatenate(([0.0], close[1:] / close[:-1] - 1))
-        fields = {"close": close, "change": change, "volume": np.full(80, 1e6), "factor": np.ones(80)}
-        directory = root / "features" / symbol.lower()
-        directory.mkdir(parents=True)
-        for field, values in fields.items():
-            np.concatenate(([0], values)).astype("<f4").tofile(directory / f"{field}.day.bin")
-    return root
+def runtime(tmp_path_factory):
+    """Qlib running on the invented market, after the complete import and export pipeline."""
+    from synthetic_market import build, synthetic_rows
 
-
-@pytest.fixture(scope="module")
-def runtime(market, tmp_path_factory):
     from qlib_bist.config import RuntimePaths, init_qlib
+    from qlib_bist.data import export_qlib, save_snapshot
 
     paths = RuntimePaths(tmp_path_factory.mktemp("var"))
-    init_qlib(market, paths=paths)
+    save_snapshot(build(synthetic_rows()), paths.snapshots, "smoke")
+    manifest = init_qlib(export_qlib(paths.snapshots, "smoke", paths.qlib_data), paths=paths)
+    assert manifest["is_synthetic"]
     return paths
 
 
@@ -44,11 +27,19 @@ def test_missing_data_directory_is_an_error(tmp_path):
         init_qlib(tmp_path / "missing")
 
 
+def test_other_qlib_data_is_refused(tmp_path):
+    from qlib_bist.config import init_qlib
+    from qlib_bist.data import ExportError
+
+    with pytest.raises(ExportError, match="not written by export_qlib"):
+        init_qlib(tmp_path)
+
+
 def test_expression_engine(runtime):
     from qlib.data import D
 
-    frame = D.features(["SYN0"], ["$close", "Mean($close, 5)", "Ref($close, 1)"])
-    assert len(frame) == 80
+    frame = D.features(["I-PLAIN"], ["$close", "Mean($close, 5)", "Ref($close, 1)"])
+    assert len(frame) == len(D.calendar()) == 63
     np.testing.assert_allclose(frame.iloc[10, 1], frame["$close"].iloc[6:11].mean(), rtol=1e-5)
     np.testing.assert_allclose(frame.iloc[10, 2], frame["$close"].iloc[9], rtol=1e-6)
 
@@ -61,14 +52,14 @@ def test_backtest_engine_accounts_for_costs(runtime):
     signal = D.features(D.instruments("all"), ["$close"])["$close"]
     report, _ = backtest(
         start_time="2024-02-01",
-        end_time="2024-03-29",
+        end_time="2024-03-28",
         strategy=TopkDropoutStrategy(signal=signal, topk=2, n_drop=1),
         executor={
             "class": "SimulatorExecutor",
             "module_path": "qlib.backtest.executor",
             "kwargs": {"time_per_step": "day", "generate_portfolio_metrics": True},
         },
-        benchmark="SYN0",
+        benchmark="I-PLAIN",
         account=100_000,
         exchange_kwargs={"open_cost": 0.002, "close_cost": 0.002, "min_cost": 0},
     )
@@ -104,6 +95,8 @@ def test_runs_do_not_record_source_changes_arguments_or_environment(runtime, mon
     assert recorder.list_params() == {"topk": "5"}
     assert recorder.list_artifacts() == []
     assert "hunter2" not in str(recorder.list_tags())
+    assert recorder.list_tags()["data_label"].startswith("SYNTHETIC DATA")
+    assert recorder.list_tags()["data_market"] == "BIST"
     assert b"hunter2" not in b"".join(p.read_bytes() for p in runtime.root.rglob("*") if p.is_file())
 
 

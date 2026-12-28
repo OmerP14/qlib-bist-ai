@@ -16,6 +16,7 @@ from synthetic_market import (
     START,
     SyntheticProvider,
     build,
+    price,
     synthetic_rows,
 )
 
@@ -45,10 +46,6 @@ def findings(rows, **kwargs):
     return {(row["dataset"], row["check"], row["severity"]) for row in check_quality(build(rows), **kwargs).to_pylist()}
 
 
-def price(rows, instrument, day):
-    return next(r for r in rows["daily_prices"] if (r["instrument_id"], r["date"]) == (instrument, day))
-
-
 def test_clean_market_has_no_findings(rows):
     assert findings(rows, index_sizes=SIZES) == set()
 
@@ -63,7 +60,11 @@ def test_schema_violations_are_rejected(rows):
     bad = {
         "missing": {"daily_prices": prices.drop_columns("volume")},
         "unexpected": {"daily_prices": prices.append_column("adjusted", prices["close"])},
-        "null values": {"daily_prices": prices.set_column(5, "close", pa.nulls(prices.num_rows, pa.float64()))},
+        "null values": {
+            "daily_prices": prices.set_column(
+                prices.column_names.index("close"), "close", pa.nulls(prices.num_rows, pa.float64())
+            )
+        },
         "time zone": {"corporate_actions": data.corporate_actions.set_column(3, "announced_at", naive)},
         "unknown values": {"price_limits": data.price_limits.set_column(0, "segment", pa.array(["nasdaq"]))},
     }

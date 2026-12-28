@@ -10,6 +10,8 @@ from typing import Mapping, Optional, Protocol
 
 import pyarrow as pa
 
+from qlib_bist.markets import MarketSpec
+
 from .schemas import SCHEMAS, MarketData
 
 
@@ -40,7 +42,10 @@ class ProviderTerms:
 
 
 class MarketDataProvider(Protocol):
-    """A source of market data."""
+    """A source of data for one market."""
+
+    @property
+    def market(self) -> MarketSpec: ...
 
     @property
     def terms(self) -> ProviderTerms: ...
@@ -61,4 +66,4 @@ def collect(provider: MarketDataProvider, start: date, end: date) -> MarketData:
     tables = provider.fetch(start, end)
     if set(tables) != set(SCHEMAS):
         raise ValueError(f"Provider returned {sorted(tables)}, expected {sorted(SCHEMAS)}")
-    return MarketData(**tables)
+    return MarketData(market=provider.market, **tables)

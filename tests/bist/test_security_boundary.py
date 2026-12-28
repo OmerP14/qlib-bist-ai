@@ -19,11 +19,11 @@ RESTRICTED_IMPORTS = {
     "yaml": set(),
     "ruamel": {"security/configs.py"},
     "subprocess": {"config/tracking.py"},
-    # Data providers will need network access. Adding one is a reviewed decision.
+    # Only reviewed providers may use the network.
     "socket": set(),
     "urllib": set(),
     "http": set(),
-    "requests": set(),
+    "requests": {"data/twelve_data.py"},
 }
 RESTRICTED_CALLS = {"eval", "exec", "read_pickle", "read_hdf", "system", "popen"}
 
