@@ -39,6 +39,18 @@ The data command line, `python -m qlib_bist.data`, reads only CSV, Parquet and T
 
 Trained models are never pickled. `models/portable.py` writes and reads them as JSON with numbers only, requires a SHA-256 from a separate source, and checks every value; tree nodes must point forwards, so a manipulated file cannot cause an endless loop.
 
+## Paper trading
+
+| Risk | Control |
+|---|---|
+| Virtual orders reach a real account | No broker code exists. A test limits network clients to three named files, none of them in `paper_trading` |
+| A model or configuration is changed later | SHA-256 of the frozen configuration and model file, compared in every cycle |
+| The database is damaged or taken from an older state | One transaction per session, automatic copies, integrity check before a restore; an active halt survives a restore |
+| Keys in the database, log or reports | Never written; a test searches for them |
+| The bot changes Windows | It installs nothing. Autostart is described for the user to do by hand |
+
+Anyone who can write to `var/paper` can change results. The bot protects against mistakes, not against its owner.
+
 ## Google Colab
 
 | Risk | Control |

@@ -40,26 +40,14 @@ Borsadan çıkan şirketleri, sembol değişikliklerini, sermaye artırımların
 
 ## Önerilen yol
 
-1. **Önce Borsa İstanbul'dan yazılı izin isteyin.** Ücretsizdir; hem fiyatları hem endeks üyeliğini çözer. Örnek metin aşağıda.
+1. **Önce Borsa İstanbul'dan yazılı izin isteyin.** Ücretsizdir; hem fiyatları hem endeks üyeliğini çözer. Hazır metin [başvuru rehberinde](bist-basvuru-rehberi.md).
 2. Yanıtı beklerken tarayıcıda [DataStore](https://datastore.borsaistanbul.com/) hesabı açmadan ürün listesine ve fiyatlara bakın. Satın almadan önce taahhütnamedeki saklama ve bulut maddelerini okuyun.
 3. [MKK API Portal](https://apiportal.mkk.com.tr/) hesabı açıp kullanım koşullarını okuyun. Bireysel başvuru kabul edilip edilmediğini sorun.
 4. EVDS'den ücretsiz anahtar alın. Anahtarı yalnızca `.env` dosyasına yazın. Yazılımda EVDS bağlantısı henüz yok.
 
-### İzin isteği için örnek metin
+Gönderime hazır e-posta, istenecek veri listesi, DataStore ve MKK adımları ile içe aktarma: **[başvuru rehberi](bist-basvuru-rehberi.md)**.
 
-> Konu: Kişisel ve ticari olmayan araştırma için veri kullanım izni
->
-> Merhaba,
->
-> Yalnızca kendi bilgisayarımda çalışan, ticari olmayan bir araştırma projesi geliştiriyorum. Gerçek işlem yapılmıyor ve sonuçlar kimseyle paylaşılmıyor. Şunlar için yazılı izin rica ediyorum:
->
-> 1. Pay piyasası günlük bültenlerinin ve pay endeksi değişiklik duyurularının (2013'ten itibaren) otomatik olarak, düşük hızda indirilmesi
-> 2. Bu verilerin kendi bilgisayarımda süresiz saklanması ve analiz edilmesi
-> 3. Aynı verilerin yalnızca bana ait bir Google Colab oturumunda geçici olarak işlenmesi
->
-> Veriler yeniden dağıtılmayacaktır. Bu kullanım için DataStore'dan alım gerekiyorsa uygun ürünü, bireysel fiyatını ve taahhütname koşullarını bildirmenizi rica ederim.
-
-İletişim adresini Borsa İstanbul'un sitesindeki İletişim sayfasından alın.
+**Yeni bulgu (28.12.2026):** Borsa İstanbul'un [sık sorulan soruları](https://www.borsaistanbul.com/sss/veri-dagitim-ve-endeks-lisanslama), verinin "Gösterimsiz Kullanımı" için doğrudan kendisiyle Veri Dağıtım Sözleşmesi istiyor. Kişisel araştırmanın buna girip girmediği yazmıyor; izin istenirken sorulmalı.
 
 ## İzin geldikten sonra
 

@@ -46,7 +46,7 @@ Before the first BIST model is trained, write down:
 3. The benchmark: equal weight of the same shares, and BIST 100 with dividends if available.
 4. Costs, capital (100,000 TRY) and risk profile (balanced).
 
-For forward paper trading (from Phase 7, evaluated in Phase 10):
+For forward paper trading ([running since Phase 7](paper-trading.md#prospective-evaluation) once data are connected, evaluated in Phase 10):
 
 1. Fix the model. Record its version, file digest, inputs and settings.
 2. Store every prediction before the session it applies to. A prediction stored late does not count.

@@ -14,7 +14,9 @@ qlib_bist/            our extension
   fundamentals/       point-in-time company figures and ratios           implemented, no BIST data
   risk/               order review, profiles, emergency halt             implemented
   colab/              archives for Google Colab and session state        implemented
+  paper_trading/      daily virtual portfolios, scheduler, reports, CLI   implemented, no BIST data
   portfolio/ dashboard/            placeholders
+bot.cmd               starts the Turkish command line on Windows
 notebooks/colab/      Colab notebooks in Turkish, Colab-only models
 qlib/                 upstream Microsoft Qlib
 requirements/         our locked environment
@@ -30,7 +32,7 @@ Intended data flow (see the table above):
 Market data -> Validation -> Features -> Models -> Signals -> Risk -> Paper trading -> Reports
 ```
 
-Risk is implemented, but nothing connects signals to it yet. That is Phase 7.
+`paper_trading` connects these steps; see [paper trading](../research/paper-trading.md). It is the only package that turns signals into orders, and all of them are virtual.
 
 ## BIST first
 
@@ -43,7 +45,8 @@ Risk is implemented, but nothing connects signals to it yet. That is Phase 7.
 | Data import and checks, inference, ranking, signals, risk, paper trading, later the dashboard and notifications | Feature calculation, training, walk-forward validation, evaluation, export |
 | Holds keys and licensed data | Gets listed source files, and data only with permission for the cloud |
 
-- `colab/archives.py` packs 32 named files, never the repository. Data needs a permission.
+- `colab/archives.py` packs 33 named files, never the repository. Data needs a permission. `bot.cmd colab-paketi` puts the archive and the master notebook into one folder.
+- `colab/pipeline.py` holds the steps that the master notebook and notebooks 06 and 07 share.
 - `colab/workspace.py` stores each step, so that an interrupted session continues.
 - Models return as JSON; see [model files](../research/models.md#model-files).
 - The code in the archive runs without Qlib, YAML or network clients. A test enforces this.

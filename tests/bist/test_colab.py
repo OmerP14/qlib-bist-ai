@@ -16,7 +16,8 @@ import pytest
 from synthetic_market import build, synthetic_rows
 
 from qlib_bist.colab.__main__ import main
-from qlib_bist.colab.archives import CODE, pack_code, pack_data, unpack
+from qlib_bist.colab import pipeline
+from qlib_bist.colab.archives import CODE, MASTER, pack_code, pack_data, prepare_upload, unpack
 from qlib_bist.colab.workspace import SYNTHETIC_NOTICE, Workspace
 from qlib_bist.config import RuntimePaths
 from qlib_bist.data import DataPermissionError, load_snapshot, save_snapshot
@@ -34,6 +35,7 @@ NAMES = [
     "05_walk_forward_validation",
     "06_model_evaluation",
     "07_secure_model_export",
+    "QLIB_AI_BIST_MASTER",
 ]
 
 
@@ -45,6 +47,10 @@ def cells(path, kind):
 
 def test_all_notebooks_exist():
     assert [path.stem for path in NOTEBOOKS] == NAMES
+    # The upstream .gitignore excludes notebooks; without the exception they would be missing from commits.
+    rules = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert rules.index("!/notebooks/colab/*.ipynb") > rules.index("*.ipynb")
+    assert rules.index("!/docs/data/template/*.csv") > rules.index("*.csv")
 
 
 @pytest.mark.parametrize("path", NOTEBOOKS, ids=lambda path: path.stem)
@@ -60,7 +66,7 @@ def test_notebook_structure(path):
         assert part in text, part
     assert "calisma.notice(" in "\n".join(code)  # says whether the data is synthetic
     assert code[0] == cells(NOTEBOOKS[0], "code")[0]
-    if path.stem != NAMES[0]:
+    if path.stem not in (NAMES[0], NAMES[-1]):
         assert code[1] == cells(NOTEBOOKS[1], "code")[1]
 
 
@@ -190,3 +196,46 @@ def test_an_interrupted_session_continues(tmp_path, capsys):
     pd.testing.assert_series_equal(both.loc["2022"], started)
     with pytest.raises(ValueError, match="boş değil"):
         second.restore(first.pack())
+
+
+def test_one_command_prepares_everything(tmp_path):
+    snapshots, folder = tmp_path / "snapshots", tmp_path / "upload"
+    save_snapshot(build(real_rows("Twelve Data")), snapshots, "us")
+    save_snapshot(build(real_rows("Example")), snapshots, "other")
+    statement = "Written permission of Example Inc., letter of 2026-12-01"
+    digest = prepare_upload(ROOT, folder)
+    assert sorted(path.name for path in folder.iterdir()) == [MASTER, "qlib-bist-kod.zip"]
+    assert digest == hashlib.sha256((folder / "qlib-bist-kod.zip").read_bytes()).hexdigest()
+    for name, permission in (("us", statement), ("other", None)):
+        with pytest.raises(DataPermissionError):
+            prepare_upload(ROOT, folder, snapshots=snapshots, data=name, permission=permission)
+    prepare_upload(ROOT, folder, snapshots=snapshots, data="other", permission=statement)
+    assert sorted(path.name for path in folder.iterdir()) == [MASTER, "qlib-bist-kod.zip"]
+    with zipfile.ZipFile(folder / "qlib-bist-kod.zip") as archive:
+        assert sorted(archive.namelist()) == sorted([*CODE, "veri.zip"])
+        archive.extract("veri.zip", tmp_path)
+    work = Workspace(str(tmp_path / "work"))
+    work.use_packed(str(tmp_path / "veri.zip"))
+    assert not work.data().is_synthetic
+
+
+def test_master_notebook_covers_every_step():
+    text = "\n".join(cells(NOTEBOOKS[-1], "code"))
+    for number in range(1, len(pipeline.STEPS) + 1):
+        assert f"ilerleme.step({number})" in text
+    assert 'VERI = "sentetik"' in text and "Twelve Data" in "\n".join(cells(NOTEBOOKS[-1], "markdown"))
+
+
+def test_models_are_only_trained_on_enough_data(tmp_path):
+    work = Workspace(str(tmp_path))
+    save_snapshot(synthetic_market(shares=8, end=date(2023, 12, 29)), work.root, "data")
+    small = pipeline.adequacy(work.data(), work.panel(), 20)
+    assert not small.basic and not small.advanced
+    assert any("Endeks üyeliği" in text for text in pipeline.data_warnings(work))
+    chosen, tested = pipeline.plan_years(work.panel(), 20)
+    assert (chosen, tested) == ([2022], [2023])  # two years come first, for training only
+    enough = synthetic_market(shares=20, end=date(2023, 12, 29))
+    from qlib_bist.models.panel import compact_panel
+
+    judged = pipeline.adequacy(enough, compact_panel(enough, (20,)), 20)
+    assert judged.basic and not judged.advanced

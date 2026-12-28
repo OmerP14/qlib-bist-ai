@@ -60,7 +60,7 @@ uv pip install --python var\colab-check\Scripts\python.exe --require-hashes -r r
 var\colab-check\Scripts\python.exe notebooks/colab/check_notebooks.py var\colab\qlib-bist-kod.zip
 ```
 
-- On 2026-12-28 the audit found no known vulnerabilities, and all eight notebooks ran. This was **not** a run on Google Colab.
+- On 2026-12-28 the audit found no known vulnerabilities, and all nine notebooks ran. This was **not** a run on Google Colab.
 - When Colab changes its versions, update `colab.in` from [its published list](https://github.com/googlecolab/backend-info) and compile it with `--universal --python-version 3.13`.
 - PyTorch is not in the list. It needs the user's approval, so the sequence models are untested.
 

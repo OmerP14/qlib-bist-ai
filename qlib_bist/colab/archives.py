@@ -8,9 +8,10 @@ included by accident. Market data needs a permission for cloud processing.
 import hashlib
 import io
 import re
+import shutil
 import zipfile
 from pathlib import Path
-from typing import Dict, List, Mapping, Optional
+from typing import List, Mapping, Optional
 
 from qlib_bist.data import SCHEMAS, DataPermissionError, load_snapshot
 from qlib_bist.data.store import snapshot_path
@@ -42,7 +43,7 @@ CODE = (
         f"qlib_bist/models/{name}.py"
         for name in ("__init__", "evaluation", "governance", "panel", "portable", "regressors", "walk_forward")
     ),
-    *(f"qlib_bist/colab/{name}.py" for name in ("__init__", "archives", "workspace")),
+    *(f"qlib_bist/colab/{name}.py" for name in ("__init__", "archives", "pipeline", "workspace")),
     "notebooks/colab/research_models.py",
 )
 DATA_FILES = frozenset({"manifest.json", "quality_report.parquet", *(f"{name}.parquet" for name in SCHEMAS)})
@@ -73,12 +74,42 @@ def _write(target: Path, content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
-def pack_code(repository: PathLike, target: PathLike) -> str:
-    """Write the code archive and return its SHA-256."""
+MASTER = "QLIB_AI_BIST_MASTER.ipynb"
+_DATA_NAME = "veri.zip"  # inside the code archive
+
+
+def pack_code(repository: PathLike, target: PathLike, *, data: Optional[bytes] = None) -> str:
+    """Write the code archive and return its SHA-256. ``data`` is an archive written by ``pack_data``."""
     root = Path(repository)
     # Line endings differ between checkouts of the same commit.
     files = {name: (root / name).read_bytes().replace(b"\r\n", b"\n") for name in CODE}
+    if data is not None:
+        files[_DATA_NAME] = data
     return _write(Path(target), _pack(files))
+
+
+def prepare_upload(
+    repository: PathLike,
+    folder: PathLike,
+    *,
+    snapshots: Optional[PathLike] = None,
+    data: Optional[str] = None,
+    permission: Optional[str] = None,
+) -> str:
+    """Put the master notebook and one archive into ``folder`` and return the SHA-256 of the archive."""
+    target, content = Path(folder), None
+    if data is not None:
+        if snapshots is None:
+            raise ValueError("snapshots is required together with data")
+        temporary = target / _DATA_NAME
+        try:
+            pack_data(snapshots, data, temporary, permission=permission)
+            content = temporary.read_bytes()
+        finally:
+            temporary.unlink(missing_ok=True)
+    digest = pack_code(repository, target / "qlib-bist-kod.zip", data=content)
+    shutil.copyfile(Path(repository) / "notebooks" / "colab" / MASTER, target / MASTER)
+    return digest
 
 
 def pack_data(snapshots: PathLike, name: str, target: PathLike, *, permission: Optional[str] = None) -> str:

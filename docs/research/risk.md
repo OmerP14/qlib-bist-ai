@@ -2,7 +2,7 @@
 
 `qlib_bist/risk/` reviews every paper order before it is simulated. It does not know predictions or signals, and it can reduce or reject any order. What it cannot check, it rejects.
 
-**There is no paper-trading loop yet** (Phase 7). The engine is implemented and tested on its own; `limit_weights` can already be applied to decisions before `simulate`.
+The [paper-trading engine](paper-trading.md) passes every order through it. `limit_weights` can also be applied to decisions before `simulate`.
 
 ## Profiles
 
@@ -42,7 +42,7 @@ For all profiles: at most 1% of the average daily volume, correlation above 0.8 
 
 ## Emergency halt
 
-`HaltSwitch` stores its state in a file, `HALTED.json`. `assess` activates it when the drawdown limit is broken; it can also be activated by hand. It survives restarts, does not end when prices recover, and counts as active if the file is damaged. Only `release(reason)` ends it, which a person has to decide. Both events are logged.
+`HaltSwitch` stores its state in a file, `HALTED.json`. `assess` activates it when the drawdown limit is broken; it can also be activated by hand. It survives restarts, does not end when prices recover, and counts as active if the file is damaged. Only `release(reason)` ends it, which a person has to decide. Both events are logged. The paper-trading bot keeps the same kind of halt in its database: one for all portfolios and one for each.
 
 ## Example
 
@@ -58,6 +58,8 @@ for decision in engine.review([Order("THYAO", 100)], state, view):
 
 ## Limits of this engine
 
+- **Risk is measured once a day**, after the close. Losses during the day are not seen, and a halt cannot act before the next session.
+- A halt stops sales too. Nothing is ever sold automatically, because the price would have to be invented.
 - **Limits are not guarantees.** They are checked at the last close. The next open can be far away, and at a BIST price limit a sale may be impossible. Stop orders have the same problem, which is why none are simulated.
 - Volatility and correlation describe the past and rise in a crisis.
 - Sectors must be supplied; no permitted source for BIST sectors has been found yet.

@@ -77,6 +77,13 @@ class Workspace:
         unpack(archive, self.root / "data", rf"{names}|cloud-permission\.txt")
         self._data = load_snapshot(self.root, "data")
 
+    def use_packed(self, path: str = "kod/veri.zip") -> None:
+        """Use the data inside the code archive, whose digest was already compared when it was opened."""
+        if not Path(path).is_file():
+            raise ValueError("Pakette veri yok. Paketi --veri ve --izin seçenekleriyle yeniden hazırlayın.")
+        content = Path(path).read_bytes()
+        self.use_archive(content, hashlib.sha256(content).hexdigest())
+
     def data(self) -> MarketData:
         """Return the data of this session. Without an upload, an invented market is created."""
         if self._data is None:

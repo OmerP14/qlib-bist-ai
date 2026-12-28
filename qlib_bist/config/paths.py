@@ -52,3 +52,8 @@ class RuntimePaths:
     def risk(self) -> Path:
         """State of the emergency halt."""
         return self.root / "risk"
+
+    @property
+    def paper(self) -> Path:
+        """Paper portfolios: database, settings, models and reports."""
+        return self.root / "paper"

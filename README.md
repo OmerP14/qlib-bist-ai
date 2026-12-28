@@ -2,7 +2,7 @@
 
 A private research and paper-trading platform that puts Borsa Istanbul (BIST) first, with US markets second, built as an extension of [Microsoft Qlib](https://github.com/microsoft/qlib).
 
-> **Status: early development.** Data engine, portfolio simulation, prediction models, risk engine and Google Colab notebooks are in place. **There is no BIST price data yet**, because no free source with clear permission was found. On 77 US shares, **the models showed no skill beyond buying volatile shares**; all of them are marked UNVALIDATED. There is no trading bot and no dashboard yet.
+> **Status: early development.** Data engine, portfolio simulation, prediction models, risk engine, Google Colab notebooks and a daily paper-trading bot are in place. **There is no BIST price data yet**, because no free source with clear permission was found. On 77 US shares, **the models showed no skill beyond buying volatile shares**; all of them are marked UNVALIDATED. There is no dashboard yet.
 
 ## What works today
 
@@ -20,7 +20,8 @@ A private research and paper-trading platform that puts Borsa Istanbul (BIST) fi
 | Model governance | Statuses, fixed requirements for validation, and model files without executable content |
 | Risk engine | Three profiles, order review with Turkish explanations, drawdown limits and an emergency halt (`qlib_bist.risk`) |
 | Fundamentals | Point-in-time company figures and ratios, aware of inflation accounting. Data for US companies only (`qlib_bist.fundamentals`) |
-| Google Colab | Eight Turkish notebooks for free Colab, tested outside Colab only (`notebooks/colab`) |
+| Paper trading | Six separate virtual portfolios per market, scheduler, Turkish command line and reports (`qlib_bist.paper_trading`, `bot.cmd`). Offline demo: `.\bot.cmd demo` |
+| Google Colab | One master and eight single Turkish notebooks for free Colab, tested outside Colab only (`notebooks/colab`) |
 | Tests | Offline tests on synthetic data, with network access blocked (`tests/bist`) |
 
 The packages `portfolio` and `dashboard` are empty placeholders.
@@ -28,7 +29,6 @@ The packages `portfolio` and `dashboard` are empty placeholders.
 ## What is planned
 
 - A permitted source of BIST prices; see the [report in Turkish](docs/data/bist-veri-kaynaklari.md)
-- Automated paper-trading bot
 - News analysis, KAP disclosures and Telegram notifications
 - Turkish-language dashboard
 - Prospective evaluation of models in paper trading
@@ -47,6 +47,8 @@ You need Windows, Python 3.12, [uv](https://docs.astral.sh/uv/) and the Microsof
 
 - [Architecture](docs/architecture/overview.md)
 - [BIST data sources and next steps, in Turkish](docs/data/bist-veri-kaynaklari.md)
+- [Paper-trading bot, in Turkish](docs/paper-trading/kullanim.md) and [its design](docs/research/paper-trading.md)
+- [Applying for BIST data, in Turkish](docs/data/bist-basvuru-rehberi.md)
 - [Google Colab guide, in Turkish](docs/colab/kurulum.md)
 - [Importing data](docs/data/import.md)
 - [Market data layer](docs/data/schemas.md)

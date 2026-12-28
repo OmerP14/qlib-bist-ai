@@ -68,3 +68,6 @@ node_modules/
 *.onnx
 # Local research data, experiment runs and caches
 /var/
+# Source files that the upstream rules above would leave out. Notebooks are kept without outputs.
+!/notebooks/colab/*.ipynb
+!/docs/data/template/*.csv

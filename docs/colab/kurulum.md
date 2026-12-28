@@ -2,7 +2,7 @@
 
 Colab, Google'ın tarayıcıda çalışan ücretsiz Python ortamıdır. Bu projede yalnızca **model araştırması** için kullanılır. Ücretli plan gerekmez.
 
-> **Test durumu:** Sekiz defter, 28.12.2026'da Colab'ın yayımladığı paket sürümleriyle **yerel bir Windows ortamında**, sentetik veriyle baştan sona çalıştırıldı. **Gerçek Google Colab'da henüz çalıştırılmadı.** Dosya yükleme ve indirme pencereleri ile dizi modelleri (LSTM, GRU, Transformer) hiç denenmedi.
+> **Test durumu:** Dokuz defter, 28.12.2026'da Colab'ın yayımladığı paket sürümleriyle **yerel bir Windows ortamında**, sentetik veriyle baştan sona çalıştırıldı. **Gerçek Google Colab'da henüz çalıştırılmadı.** Dosya yükleme ve indirme pencereleri ile dizi modelleri (LSTM, GRU, Transformer) hiç denenmedi.
 
 ## Ne nerede çalışır?
 
@@ -15,25 +15,27 @@ Colab, Google'ın tarayıcıda çalışan ücretsiz Python ortamıdır. Bu proje
 
 Colab sürekli çalışan bir sunucu değildir: oturum boşta kalınca kapanır, ücretsiz planda en çok 12 saat sürer ve GPU garanti edilmez. Oturum kapanınca makinedeki dosyalar silinir.
 
-## İlk kullanım
+## En kısa yol: ana defter
 
-1. **Kodu paketleyin.** Proje klasöründe PowerShell açın:
+1. **Paketi hazırlayın.** Proje klasöründe PowerShell açın:
 
    ```powershell
-   .venv\Scripts\python.exe -m qlib_bist.colab code
+   .\bot.cmd colab-paketi
    ```
 
-   Komut `var\colab\qlib-bist-kod.zip` dosyasını oluşturur ve SHA-256 özetini yazar. Pakette yalnızca listelenmiş 32 Python dosyası vardır; anahtar, veri veya Git geçmişi yoktur.
+   Komut `var\colab\yukle` klasörüne iki dosya koyar: ana defter (`QLIB_AI_BIST_MASTER.ipynb`) ve `qlib-bist-kod.zip`. Pakette yalnızca listelenmiş 33 Python dosyası vardır; anahtar, veri veya Git geçmişi yoktur.
 
 2. **Colab'ı açın:** [colab.research.google.com](https://colab.research.google.com/) adresinde Google hesabınızla oturum açın.
-3. **Defteri yükleyin:** **Dosya → Not defteri yükle** ile `notebooks\colab\00_environment_setup.ipynb` dosyasını seçin.
-4. **Çalıştırın:** **Çalışma zamanı → Tümünü çalıştır**. İlk hücre dosya sorar; `var\colab\qlib-bist-kod.zip` dosyasını seçin.
-5. İsterseniz ilk hücredeki `KOD_SHA256` alanına 1. adımdaki özeti yapıştırın; dosya farklıysa defter durur.
-6. Son satırda "Ortam hazır" yazıyorsa sıradaki deftere geçin.
+3. **Ana defteri yükleyin:** **Dosya → Not defteri yükle** ile `QLIB_AI_BIST_MASTER.ipynb` dosyasını seçin.
+4. **Çalıştırın:** **Çalışma zamanı → Tümünü çalıştır**. İlk hücre dosya sorar; `qlib-bist-kod.zip` dosyasını seçin.
+5. İsterseniz ilk hücredeki `KOD_SHA256` alanına komutun yazdığı özeti yapıştırın; dosya farklıysa defter durur.
 
-Her defter ayrı bir makinede açılır, bu yüzden kod paketini her defterde yeniden yüklersiniz. Sentetik veri ve sonuçlar gerektiğinde aynı şekilde yeniden hesaplanır.
+Defter on adımı sırayla yürütür ve her adımda geçen süreyi, boş belleği ve diski yazar. Hiçbir ayarı değiştirmezseniz **sentetik demo** çalışır. GPU varsa algılanır, yoksa CPU kullanılır.
 
-## Çalıştırma sırası
+## Ayrı defterler
+
+Adımları tek tek incelemek isterseniz `notebooks\colab` klasöründeki defterleri aynı paketle kullanın. Her defter ayrı bir makinede açılır, bu yüzden paketi her defterde yeniden yüklersiniz. Sentetik veri ve sonuçlar gerektiğinde aynı şekilde yeniden hesaplanır.
+
 
 | Sıra | Dosya | Ne yapar? | Zorunlu mu? |
 |---|---|---|---|
@@ -49,7 +51,7 @@ Her defter ayrı bir makinede açılır, bu yüzden kod paketini her defterde ye
 ## Oturum kesilirse
 
 - 5. defter her yılı ayrı kaydeder. Aynı oturumda hücreyi yeniden çalıştırırsanız kaldığı yerden sürer.
-- Uzun çalışmalarda defterin sonundaki hücreyle `calisma.zip` dosyasını indirin. Yeni oturumda **2. ADIM**'da `onceki_oturum` seçip bu dosyayı yükleyin.
+- Ana defterde `KAYDI_INDIR` kutusunu işaretlerseniz ara kayıt (`calisma.zip`) iner. Ayrı defterlerde 5. defterin son hücresi aynı dosyayı indirir. Yeni oturumda veri hücresindeki `VERI` alanında `onceki_oturum` seçip bu dosyayı yükleyin.
 - Google Drive'ı bağlamanız gerekmez. Bağlarsanız defterdeki kod Drive'ınızdaki bütün dosyalara erişebilir.
 
 ## GPU
@@ -61,12 +63,15 @@ Temel modeller GPU kullanmaz; CPU seçili bırakın. GPU yalnızca 04. defterde 
 Varsayılan veri **sentetiktir**. Gerçek veri yüklemek için kaynağın **Google sunucularında işlemeye** izin vermesi gerekir:
 
 ```powershell
-.venv\Scripts\python.exe -m qlib_bist.colab data VERI_ADI --permission "İzni kim verdi, hangi belgede yazıyor"
+.\bot.cmd colab-paketi --veri VERI_ADI --izin "İzni kim verdi, hangi belgede yazıyor"
 ```
+
+Veri tek paketin içine girer; ana defterde `VERI` alanını `paketteki` yapın. Ayrı defterler için veri arşivini `.venv\Scripts\python.exe -m qlib_bist.colab data VERI_ADI --permission "..."` ile hazırlayın.
 
 - İzin beyanı olmadan gerçek veri paketlenmez. Beyanınızın doğruluğunu yazılım denetleyemez.
 - **Twelve Data verisi her durumda reddedilir.** Koşulları üçüncü taraf bulut hizmetlerinden söz etmiyor. Yazılı izin alırsanız bu kural yeniden değerlendirilir.
-- Komutun yazdığı SHA-256 değerini defterdeki `VERI_SHA256` alanına yapıştırın.
+- Ayrı defterlerde komutun yazdığı SHA-256 değerini `VERI_SHA256` alanına yapıştırın.
+- Ana defter, az sayıda hisse veya kısa dönem içeren veride model eğitmez; gelişmiş modelleri ancak geniş ve endeks üyeliği bilinen veride önerir.
 
 ## Modeli bilgisayara alma
 
