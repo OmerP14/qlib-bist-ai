@@ -16,7 +16,7 @@ is_synthetic = true                      # true for anything that is not real ma
 # [sha256]
 # "daily_prices.csv" = "..."
 
-# Optional, US markets only, instead of trading_calendar.csv. Covers 2024 to 2027.
+# Optional, instead of trading_calendar.csv. Covers 2018 to 2027 for BIST and 2008 to 2027 for US markets.
 # [builtin_calendar]
 # start = 2024-01-01
 # end = 2024-12-31

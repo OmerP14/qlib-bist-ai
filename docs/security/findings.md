@@ -35,9 +35,21 @@ The unsafe code below still exists in `qlib/`. Our guards only help code that us
 
 Application code enters Qlib through `init_qlib()`, which always installs `LocalExpManager`. `tests/bist/test_security_boundary.py` reads the source of `qlib_bist` and fails if it imports pickle-like loaders or network clients, passes `trusted` or `weights_only`, or starts Qlib any other way.
 
-The data command line, `python -m qlib_bist.data`, reads only CSV, Parquet and TOML, with size limits, and never follows links out of the dataset directory. `init_qlib()` refuses Qlib data that `export_qlib()` did not write. Only two files may use the network: `data/twelve_data.py` and `data/sec_splits.py`. Both use HTTPS to fixed addresses, no redirects and no proxy settings from the environment. The API key is read from `.env` or the environment, sent only in a request header and never stored with the answers.
+The data command line, `python -m qlib_bist.data`, reads only CSV, Parquet and TOML, with size limits, and never follows links out of the dataset directory. `init_qlib()` refuses Qlib data that `export_qlib()` did not write. Only three files may use the network: `data/twelve_data.py`, `data/sec_splits.py` and `fundamentals/sec_edgar.py`. All use HTTPS to fixed addresses, no redirects and no proxy settings from the environment. The API key is read from `.env` or the environment, sent only in a request header and never stored with the answers.
 
-Trained models are never written to disk, so there are no model files to trust. `qlib_bist.models` trains again from verified data.
+Trained models are never pickled. `models/portable.py` writes and reads them as JSON with numbers only, requires a SHA-256 from a separate source, and checks every value; tree nodes must point forwards, so a manipulated file cannot cause an endless loop.
+
+## Google Colab
+
+| Risk | Control |
+|---|---|
+| Secrets or private files are uploaded | The code archive is built from a fixed list; a test compares it with the values in `.env`. Notebooks never ask for keys, and a test looks for them |
+| Licensed data is uploaded | Refused without a stated permission, and always for Twelve Data. The statement itself cannot be checked |
+| Manipulated archive or model | SHA-256, strict file names, size limits, and checks of every value |
+| Packages from the internet | Notebooks install nothing. They use what Colab provides, and record the versions |
+| Drive access | Not used: mounting would expose all files in the user's Drive |
+
+What remains: Google can see what runs in a session. Comparing the code archive's digest in the notebook is optional. Whoever changes both a model file and the digest shown to the user cannot be detected.
 
 What this does not cover:
 

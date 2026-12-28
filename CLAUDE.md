@@ -1,10 +1,10 @@
 # Qlib BIST AI
 
-BIST research and paper-trading extension of Microsoft Qlib. `qlib/` is upstream code; ours is in `qlib_bist/` and `tests/bist/`.
+BIST-first research and paper-trading extension of Microsoft Qlib; US markets are secondary. `qlib/` is upstream code; ours is in `qlib_bist/` and `tests/bist/`.
 
 ## Phase boundary
 
-Phases 1 to 5 (secure foundation, market data architecture, multi-market data engine, baseline strategies, return-ranking models with a portfolio simulation) are implemented. **Do not start a later phase without the user's explicit approval.** Phases are in `docs/development/roadmap.md`. Empty `qlib_bist` subpackages are placeholders, not invitations to fill in.
+Phases 1 to 6 are implemented; the last one added BIST-first defaults, Google Colab, fundamentals, risk and model governance. **Do not start a later phase without the user's explicit approval.** Phases are in `docs/development/roadmap.md`. Empty `qlib_bist` subpackages are placeholders, not invitations to fill in.
 
 ## Commands
 
@@ -26,6 +26,11 @@ Run from the repository root. The default `python` on the development machine is
 - `qlib_bist.strategies` holds the baseline rules. Do not tune their parameters; see `docs/strategies/baselines.md`.
 - `qlib_bist.backtesting.simulate()` is the reference for strategy results: next-open fills, settlement, price steps, slippage. See `docs/research/simulation.md`.
 - `qlib_bist.models` trains and tests models. See `docs/research/models.md`.
+- `qlib_bist.models.portable` writes models as JSON numbers; `governance` holds statuses and requirements. See `docs/research/governance.md`.
+- `qlib_bist.risk` reviews paper orders and must never import models or strategies. See `docs/research/risk.md`.
+- `qlib_bist.fundamentals` holds point-in-time company figures. See `docs/data/fundamentals.md`.
+- `qlib_bist.colab` packs uploads and runs inside the notebooks. Files in `archives.CODE` must work without Qlib, YAML and network clients.
+- `qlib_bist.config.defaults` holds the application defaults: BIST, TRY, Turkish.
 - `import qlib_bist` must have no side effects.
 - Details: `docs/architecture/overview.md`
 
@@ -33,9 +38,12 @@ Run from the repository root. The default `python` on the development machine is
 
 - Prefer extending Qlib from `qlib_bist/`. If a change to `qlib/` is unavoidable, keep it minimal and list it in `docs/architecture/overview.md`.
 - Do not change upstream dependency bounds in `pyproject.toml`; our environment is defined in `requirements/`.
-- Line length 120, type hints on public functions, English code and documentation.
+- Line length 120, type hints on public functions, English code and documentation. Texts shown to the user, the notebooks, `docs/colab/` and `docs/data/bist-veri-kaynaklari.md` are Turkish.
 - Tests use synthetic data and must pass offline. Never present synthetic data or results as real.
 - Test years are used once. Never delete `evaluation.json` to try other settings; new ideas need new data or earlier validation years.
+- US results for 2021 to 2026 have been seen: any further use of that period is exploratory and must be labelled so.
+- Every model is UNVALIDATED until `governance.assess` is fully met. Do not change its thresholds after seeing a result.
+- Never say that the notebooks ran on Google Colab unless they did. Notebooks are committed without outputs.
 - Split by time only, with a gap for overlapping labels. Fit every transformation on training rows only.
 - Report results next to the simple rules and single inputs, with uncertainty, and include negative results.
 - Store raw prices. Exclude wrong rows with a reason; never correct or fill them. Every row needs provenance, and events need `announced_at`.
@@ -45,9 +53,11 @@ Run from the repository root. The default `python` on the development machine is
 
 ## Security rules
 
-- Do not save fitted models. Train again; `model_version` identifies them.
+- Never pickle fitted models. Train again, or use `export_model`/`import_model`, which need a SHA-256 from a separate source.
+- Upload nothing to Colab except archives from `python -m qlib_bist.colab`. Never `.env`, keys, the repository or Twelve Data prices. Real data needs permission for cloud processing.
+- Colab dependencies stay out of `.venv`; see `requirements/colab.in`.
 - Signals are research output. Never connect them to orders, and never add a confidence figure without a calibration test.
-- Never load `.pkl`, `.pt`, `.pth` or similar files from outside this machine. Use `load_verified_pickle` for our own data; save models in native formats.
+- Never load `.pkl`, `.pt`, `.pth` or similar files from outside this machine. Use `load_verified_pickle` for our own data; never accept such files from Colab either.
 - Never pass `trusted=True` or `weights_only=False`.
 - Load workflow YAML with `load_trusted_config`, not `qrun`.
 - Do not run upstream data downloads: `scripts/get_data.py`, `GetData`, or tests based on `TestAutoData`.

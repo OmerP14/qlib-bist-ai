@@ -16,10 +16,23 @@ For BIST, in order of preference:
 | Priority | Route | Cost | What is missing |
 |---|---|---|---|
 | 1 | Borsa İstanbul's own daily bulletins and index notices, **with written permission** for personal, non-commercial research | Free to view | Permission to download automatically and store |
-| 2 | Borsa İstanbul DataStore, the official shop for historical data | Not verified | Price, licence and product list, visible only in a browser |
+| 2 | Borsa İstanbul DataStore, the official shop for historical data | Paid, not verified | Price, licence and product list, visible only in a browser |
 | 3 | Twelve Data, Grow plan | USD 29 per month | Budget approval. History depth and delisted shares not verified |
 
+A detailed report on BIST sources in Turkish, with the steps the user has to take: [bist-veri-kaynaklari.md](bist-veri-kaynaklari.md).
+
 Yahoo Finance is not recommended for either market, although it is the usual choice: its terms prohibit automated access without permission. That the use is personal does not change this.
+
+## Processing in the cloud
+
+Permission to use data on one's own computer does not automatically cover Google Colab. `ProviderTerms.cloud_processing` records the answer. `python -m qlib_bist.colab data` refuses real data without a stated permission, and Twelve Data always.
+
+| Source | Cloud processing |
+|---|---|
+| Twelve Data | Not mentioned in the terms of 2026-11-28 (sections 1, 2.2, 2.3), so not allowed here |
+| TCMB EVDS | Not restricted; use and publication are allowed with attribution |
+| SEC EDGAR | Not restricted |
+| Borsa İstanbul, KAP, DataStore | Not verified. Ask together with the permission to store |
 
 ## US market
 
@@ -43,7 +56,7 @@ What the free Twelve Data plan does not give:
 - **Known history depth.** Not stated for daily data. Daily prices since 2008 were available for all 78 instruments requested, and since 1980 for Apple.
 - **Permission to show or pass on the data.** Prices, charts and signals are for you alone.
 
-US holidays and half days are built in: from official NYSE announcements for 2024 to 2027, and from the published rules for 2008 to 2023.
+BIST holidays and half days for 2018 to 2027 are built in, from the yearly tables of Borsa İstanbul, plus the closure of 8 to 14 February 2023. US holidays and half days are built in: from official NYSE announcements for 2024 to 2027, and from the published rules for 2008 to 2023.
 
 ## BIST: prices
 
@@ -73,10 +86,12 @@ A search result quoted DataStore end-of-day prices of 50 TL per market and month
 | KAP data service (REST API) | Disclosures, company and security lists, status of corporate actions | Requires a data distribution contract with Borsa İstanbul, then approval by IP address. High-volume requests to the website are not accepted |
 | MKK API Portal | 12 KAP services in a test environment | Announced as free in January 2025; account approval needed. The portal did not load, so production terms, limits and history are not verified |
 | KAP and MKK websites | Reading single disclosures | MKK's notice prohibits copying and storing without written permission |
-| TCMB EVDS | Macro series. A BIST index series was not confirmed | Free. Data may be used and published with attribution, but may not be charged on to users. Limits on requests may apply. Data from outside bodies remains their responsibility |
+| TCMB EVDS | Macro series. A BIST index series was not confirmed | Free. Data may be used and published with attribution, but may not be charged on to users. Limits on requests may apply. Data from outside bodies remains their responsibility. Not implemented yet |
 | İş Yatırım website | Viewing prices | Copying prohibited; states that BIST data may not be republished |
 | EODHD | None | No Turkish exchange in its list |
 | Marketstack, Alpha Vantage, Financial Modeling Prep | Unknown | BIST coverage not verified |
+| Mostly Right, `turkish-stocks` | Prices and KAP figures since 2016 | Compiled from third parties; the origin of the prices is not named, and no licence for this data set was found. Not used |
+| [Mendeley Data](https://doi.org/10.17632/pwj54b5f2z.1) | Yearly statements of 460 companies, 2014 to 2025 | CC BY 4.0, but taken from İş Yatırım, whose site prohibits copying. No publication dates, no banks or holdings. Not used |
 | [UCI Istanbul Stock Exchange](https://archive.ics.uci.edu/dataset/247/istanbul+stock+exchange) | None | CC BY 4.0, but index returns for 2009 to 2011 only |
 
 ## Historical BIST 100 membership

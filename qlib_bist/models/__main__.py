@@ -1,7 +1,8 @@
 """Command line for the models: ``python -m qlib_bist.models --help``.
 
 ``select`` sees the validation years only and writes down its choice. ``evaluate``
-needs that file and runs once. ``signals`` needs the evaluation.
+needs that file and runs once. ``signals`` needs the evaluation, or a model file
+that ``import`` has checked, for example one trained on Google Colab.
 """
 
 import argparse
@@ -18,6 +19,11 @@ import pandas as pd
 from qlib_bist.backtesting import ASSUMPTIONS, market_history
 from qlib_bist.config import RuntimePaths, init_qlib
 from qlib_bist.data import MarketData, check_quality, describe_universe, load_snapshot
+
+from .governance import ModelRegistry, Status, is_exploratory
+from .panel import RELATIVE, SLOW, input_names, label_name
+from .portable import import_model
+from .regressors import FittedModel
 
 HORIZONS = (5, 20)
 
@@ -43,6 +49,37 @@ def _panel(data: MarketData, directory: Path, digest: str) -> pd.DataFrame:
     return panel
 
 
+def _registry(paths: RuntimePaths) -> ModelRegistry:
+    return ModelRegistry(paths.models / "registry.jsonl")
+
+
+def _import(file: Path, sha256: str, paths: RuntimePaths) -> int:
+    from .features import feature_config
+
+    known = [*feature_config()[1], *(f"RANK_{n}" for n in SLOW), *(f"RELATIVE_{n}" for n in RELATIVE)]
+    model, description = import_model(file, sha256=sha256, known_inputs=known)
+    paths.models.mkdir(parents=True, exist_ok=True)
+    registry = _registry(paths)
+    with (paths.models / f"{model.version}.json").open("xb") as stream:  # an imported model is never replaced
+        stream.write(file.read_bytes())
+    if not registry.history(model.version):
+        registry.record(model.version, Status.UNVALIDATED, f"imported; SHA-256 {sha256.strip().lower()}")
+    print(json.dumps({"model_version": model.version, "status": registry.status(model.version).value, **description}))
+    return 0
+
+
+def _imported_model(version: str, horizon: int, market: str, panel: pd.DataFrame, paths: RuntimePaths) -> FittedModel:
+    """Load a model again with the digest recorded when it was imported."""
+    entries = [e["reason"] for e in _registry(paths).history(version) if e["reason"].startswith("imported; SHA-256 ")]
+    if not entries:
+        raise ValueError(f"{version} was not imported")
+    path = paths.models / f"{version}.json"
+    model, about = import_model(path, sha256=entries[0].rsplit(" ", 1)[1], known_inputs=input_names(panel))
+    if (about["market"], about["horizon"]) != (market, horizon):
+        raise ValueError(f"{version} was trained for {about['market']} and {about['horizon']} sessions")
+    return model
+
+
 def main(arguments: Optional[List[str]] = None, *, paths: RuntimePaths = RuntimePaths()) -> int:
     parser = argparse.ArgumentParser(prog="python -m qlib_bist.models")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -59,7 +96,13 @@ def main(arguments: Optional[List[str]] = None, *, paths: RuntimePaths = Runtime
             sub.add_argument("--benchmark", help="instrument to compare with, for example an index fund")
         if command == "signals":
             sub.add_argument("--horizon", type=int, choices=HORIZONS, default=HORIZONS[-1])
+            sub.add_argument("--model", help="version of an imported model to use instead of training one")
+    imported = commands.add_parser("import", help="check a model file from Google Colab and keep a copy")
+    imported.add_argument("file", type=Path)
+    imported.add_argument("--sha256", required=True, help="digest shown where the model was exported")
     options = parser.parse_args(arguments)
+    if options.command == "import":
+        return _import(options.file, options.sha256, paths)
 
     directory = paths.research / options.name
     directory.mkdir(parents=True, exist_ok=True)
@@ -82,9 +125,10 @@ def main(arguments: Optional[List[str]] = None, *, paths: RuntimePaths = Runtime
         print({horizon: chosen["primary"] for horizon, chosen in selection["chosen"].items()})
         return 0
 
-    selection = json.loads((directory / "selection.json").read_text(encoding="utf-8"))
-    if selection["data"]["sha256"] != digest:
-        parser.error("the models were selected on other data")
+    if options.command == "evaluate" or not options.model:
+        selection = json.loads((directory / "selection.json").read_text(encoding="utf-8"))
+        if selection["data"]["sha256"] != digest:
+            parser.error("the models were selected on other data")
     if options.command == "evaluate":
         years = range(options.years[0], options.years[1] + 1)
         if (directory / "evaluation.json").exists():
@@ -94,6 +138,9 @@ def main(arguments: Optional[List[str]] = None, *, paths: RuntimePaths = Runtime
         label = describe_universe(
             data, "all", days.min().date(), days.max().date(), expected_size=len(_shares(data))
         ).label
+        exploratory = is_exploratory(data.market.code, days.min().date(), days.max().date()) and not data.is_synthetic
+        if exploratory:
+            label = f"EXPLORATORY, results of this period were seen before. {label}"
         history, assumptions = market_history(data), ASSUMPTIONS[data.market.code]
         strategies = {
             name: evaluation.compare_strategies(history, panel, predictions, used, benchmark=options.benchmark)
@@ -104,6 +151,8 @@ def main(arguments: Optional[List[str]] = None, *, paths: RuntimePaths = Runtime
         }
         content = {
             "label": label,
+            "exploratory": exploratory,
+            "model_status": Status.UNVALIDATED.value,
             "test_years": list(years),
             "assumptions": asdict(assumptions),
             "dividends_included": "cash_dividend" in data.corporate_actions["action_type"].to_pylist(),
@@ -119,20 +168,26 @@ def main(arguments: Optional[List[str]] = None, *, paths: RuntimePaths = Runtime
             print(pd.DataFrame(rows).drop(columns="notes").round(3).to_string(index=False))
         return 0
 
-    from .features import input_names, label_name
     from .regressors import train
     from .signals import as_records, make_signals
     from .walk_forward import TRAINING_STEP
 
-    tested = json.loads((directory / "evaluation.json").read_text(encoding="utf-8"))
-    chosen = selection["chosen"][str(options.horizon)]
-    name = f"{chosen['primary']} {options.horizon}d"
-    quality = next(row for row in tested["information"] if row["name"] == name)
     level = panel.index.get_level_values("datetime")
     days = level.unique().sort_values()
-    known = days[: -(options.horizon + 1)][::-TRAINING_STEP]
-    spec = evaluation.spec_from(chosen["families"][chosen["primary"]])
-    model = train(spec, panel[level.isin(known)], label_name(options.horizon), input_names(panel), selection["data"])
+    if options.model:
+        model = _imported_model(options.model, options.horizon, data.market.code, panel, paths)
+        label = describe_universe(data, "all", days[-1].date(), days[-1].date(), expected_size=len(_shares(data))).label
+        proof = "Imported model. It has no out-of-sample test in this installation"
+    else:
+        tested = json.loads((directory / "evaluation.json").read_text(encoding="utf-8"))
+        chosen = selection["chosen"][str(options.horizon)]
+        name = f"{chosen['primary']} {options.horizon}d"
+        quality = next(row for row in tested["information"] if row["name"] == name)
+        known = days[: -(options.horizon + 1)][::-TRAINING_STEP]
+        spec = evaluation.spec_from(chosen["families"][chosen["primary"]])
+        rows = panel[level.isin(known)]
+        model = train(spec, rows, label_name(options.horizon), input_names(panel), selection["data"])
+        label, proof = tested["label"], evaluation.evidence(quality, tested["test_years"])
     recent = str(days[-HORIZONS[-1]].date())
     findings = {
         row["subject"]: f"{row['check']} on {row['date']}"
@@ -144,16 +199,17 @@ def main(arguments: Optional[List[str]] = None, *, paths: RuntimePaths = Runtime
         panel[level == days[-1]],
         market=data.market.code,
         horizon=options.horizon,
-        evidence=evaluation.evidence(quality, tested["test_years"]),
+        evidence=proof,
+        status=_registry(paths).status(model.version),
         top=evaluation.TOP,
         today=date.today(),
         findings=findings,
     )
     records = as_records(signals)
     output = directory / f"signals-{days[-1].date()}-{options.horizon}d-{model.version}.json"
-    content = {"label": tested["label"], "is_synthetic": manifest["is_synthetic"], "signals": records}
+    content = {"label": label, "is_synthetic": manifest["is_synthetic"], "signals": records}
     output.write_text(json.dumps(content, indent=1), encoding="utf-8")
-    print(f"{tested['label']}\n{signals[0].evidence}\n{signals[0].disclaimer}")
+    print(f"{label}\nModel status: {signals[0].model_status}\n{signals[0].evidence}\n{signals[0].disclaimer}")
     columns = ["rank", "symbol", "classification", "predicted_return", "data_quality", "explanation"]
     print(pd.DataFrame(records)[columns].to_string(index=False))
     print(output)

@@ -1,6 +1,6 @@
 # Return-ranking models
 
-**Status of all current models: UNVALIDATED.** They have shown no skill that chance or volatility could not explain.
+**Status of all current models: UNVALIDATED** (see [governance](governance.md)). They have shown no skill that chance or volatility could not explain.
 
 `qlib_bist/models/` estimates which shares will do better than the average of the universe over the next 5 or 20 sessions.
 
@@ -11,6 +11,8 @@
 .venv\Scripts\python.exe -m qlib_bist.models evaluate us-77 --years 2021 2026 --benchmark SPY
 .venv\Scripts\python.exe -m qlib_bist.models signals us-77 --horizon 20
 ```
+
+Models trained on Google Colab are added with `import`, then used with `signals --model`; see the [Colab guide in Turkish](../colab/kurulum.md).
 
 Results are written to `var/research/<snapshot>/` and never replaced. `evaluate` refuses to run a second time on the same data. Deleting its result and trying other settings would turn the test years into validation years.
 
@@ -23,6 +25,7 @@ Results are written to `var/research/<snapshot>/` and never replaced. `evaluate`
 | Ranks | 12 | Position of each slower measure among all shares that day |
 | Relative strength | 4 | Return minus the median share that day |
 
+- Slower measures, ranks and relative strength (28 inputs) are also computed without Qlib in `models/panel.py`. Colab uses these, and tests confirm that both ways agree.
 - A share is used after 252 sessions of history.
 - Qlib's adjusted prices keep splits out of inputs and labels.
 - Limits for outliers, medians for gaps, means and spreads are learnt from the training rows of each fold only.
@@ -37,8 +40,34 @@ Linear regression, ridge regression, random forest and histogram gradient boosti
 
 - Random seeds are fixed. Training twice gives the same predictions.
 - Early stopping is off, because scikit-learn would hold out random rows.
-- **Fitted models are never saved.** scikit-learn can only do that with pickle. Training again takes seconds, and `model_version` identifies the data, settings and library versions.
+- **Fitted models are never pickled.** Training again takes seconds, and `model_version` identifies the data, settings and library versions. `models/portable.py` can write the four families as plain numbers in JSON.
 - **LightGBM is not used.** CVE-2026-92786 affects every release up to the current 4.7.0 and has no fix. It is triggered by manipulated model files, so training our own models would probably be safe. But the package would fail our dependency audit, and scikit-learn offers the same kind of model.
+
+## Model files
+
+| Property | How |
+|---|---|
+| Cannot run code | JSON with coefficients or tree tables; predictions are computed with NumPy |
+| Same predictions | Checked before the file is written. Models trained with Colab's library versions gave the same predictions here, within 2e-17 |
+| Integrity | SHA-256, which must be copied from where the model was exported, not from the file |
+| Contents | Every number, node and name is checked, even if the digest is right |
+| Status | Always UNVALIDATED on import, whatever the file says |
+
+ONNX, skops and safetensors were considered. They would add a dependency for what these small models do not need.
+
+## Roadmap for further models
+
+A more complex model is not assumed to be better. The order is: permitted BIST data with historical members, then the basic models, then the following, each counted as another trial.
+
+| Model | State | Condition |
+|---|---|---|
+| Linear, ridge, random forest, gradient boosting | Implemented, UNVALIDATED | |
+| Ensemble of the above | Colab notebook 04, ran on synthetic data | Basic models show skill first |
+| XGBoost 3.5.0 | Colab notebook 04, ran on synthetic data. No known vulnerability on 2026-12-28 | Same. No export yet |
+| LSTM, GRU, transformer | Colab notebook 04, switched off. **Code has never been run**, because PyTorch is not installed here | Same, and enough data; GPU useful |
+| LightGBM | Blocked by CVE-2026-92786 | A fixed release |
+
+The local application imports none of the research models. `register_family` lets a notebook add one, which then goes through the same validation.
 
 ## Validation
 
@@ -62,6 +91,8 @@ Portfolios hold the ten highest predictions and are rebuilt every 5 or 20 sessio
 | `explanation` | The three inputs whose replacement by the average changes the prediction most |
 | `data_quality` | `ok`, or the problems found |
 | `model_version`, `evidence` | Which model, and what the test years showed |
+
+`model_status` is the status from the registry; suspended and retired models give no signals.
 
 There is **no confidence figure**, because nothing was calibrated. Signals are research output. No code in this repository can send an order.
 

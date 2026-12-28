@@ -4,6 +4,7 @@
 |---|---|
 | `requirements/bist.in` | Direct runtime dependencies |
 | `requirements/bist-dev.in` | Test and build tools |
+| `requirements/colab.in` | Versions that Google Colab provides, for testing the notebooks in a separate environment |
 | `requirements/*.lock` | Exact versions and SHA-256 hashes. Generated; do not edit |
 
 `pyproject.toml` still describes upstream Qlib and is not used to resolve our environment.
@@ -46,6 +47,22 @@ uvx --python 3.12 pip-audit --disable-pip --require-hashes -r requirements/bist-
 ```
 
 Do not install a lock with an unresolved critical finding. Record any accepted finding in [security findings](../security/findings.md).
+
+## Testing the Colab notebooks
+
+The notebooks install nothing on Colab. To run them here with Colab's versions, create an environment **outside** `.venv`. It is about 600 MB and can be deleted afterwards.
+
+```powershell
+uvx --python 3.12 pip-audit --disable-pip --require-hashes -r requirements/colab.lock
+uv venv --python 3.13 var\colab-check
+uv pip install --python var\colab-check\Scripts\python.exe --require-hashes -r requirements/colab.lock
+.venv\Scripts\python.exe -m qlib_bist.colab code
+var\colab-check\Scripts\python.exe notebooks/colab/check_notebooks.py var\colab\qlib-bist-kod.zip
+```
+
+- On 2026-12-28 the audit found no known vulnerabilities, and all eight notebooks ran. This was **not** a run on Google Colab.
+- When Colab changes its versions, update `colab.in` from [its published list](https://github.com/googlecolab/backend-info) and compile it with `--universal --python-version 3.13`.
+- PyTorch is not in the list. It needs the user's approval, so the sequence models are untested.
 
 ## Running upstream tests
 

@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Mapping
 
 import pandas as pd
 
+from .governance import Status
 from .regressors import FittedModel
 
 CLASSES = ("BUY", "HOLD", "SELL")
@@ -34,6 +35,7 @@ class Signal:
     explanation: str  # inputs with the largest effect on this prediction
     data_quality: str  # "ok" or the problems found
     model_version: str
+    model_status: str  # see ``governance.Status``; anything but VALIDATED is an experiment
     evidence: str  # result of the untouched test period
     disclaimer: str = DISCLAIMER
 
@@ -48,6 +50,7 @@ def make_signals(
     top: int,
     today: date,
     findings: Mapping[str, str],
+    status: Status = Status.UNVALIDATED,
 ) -> List[Signal]:
     """Classify the shares in ``rows``, which holds the inputs of one session.
 
@@ -60,6 +63,8 @@ def make_signals(
         raise ValueError("Signals need the inputs of exactly one session")
     if days[0] <= model.trained_until:
         raise ValueError("The model was trained on labels from this session or later")
+    if status in (Status.SUSPENDED, Status.RETIRED):
+        raise ValueError(f"{model.version} is {status.value} and must not produce signals")
     if 2 * top > len(rows):
         raise ValueError("The universe is too small for this number of signals")
     predictions = model.predict(rows).droplevel("datetime")
@@ -93,6 +98,7 @@ def make_signals(
                 explanation=explanations[symbol],
                 data_quality="; ".join(problems) or "ok",
                 model_version=model.version,
+                model_status=status.value,
                 evidence=evidence,
             )
         )

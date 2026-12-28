@@ -3,8 +3,12 @@
 US dates from 2024 come from official publications. Earlier ones follow the
 published holiday rules plus the exceptional closures; every session from 2008 to
 2026 was compared with the days on which SPY traded. Asking for a period outside
-them is an error, never a guess. For Borsa Istanbul no list is included yet, so
-its calendar has to be imported.
+them is an error, never a guess.
+
+Borsa Istanbul dates from 2018 to 2027 are the exchange's yearly holiday tables
+for the equity market, plus the closure after the earthquakes of February 2023.
+The tables are published before each year and have not been compared with traded
+days, because there is no permitted price source yet. Session times are nominal.
 """
 
 from datetime import date, datetime, time, timedelta, timezone
@@ -35,6 +39,31 @@ _US_EARLY = """
 2024-07-03 2024-11-29 2024-12-24 2025-07-03 2025-11-28 2025-12-24 2026-11-27 2026-12-24 2027-11-26
 """
 
+
+BIST_SOURCE = "https://borsaistanbul.com/resmi-tatil-gunleri (equity market tables 2018 to 2027, read on 2026-12-28)"
+BIST_YEARS = range(2018, 2028)
+_BIST_CLOSED = """
+2018-01-01 2018-04-23 2018-05-01 2018-06-15 2018-08-21 2018-08-22 2018-08-23 2018-08-24 2018-08-30 2018-10-29
+2019-01-01 2019-04-23 2019-05-01 2019-06-04 2019-06-05 2019-06-06 2019-07-15 2019-08-12 2019-08-13 2019-08-14 2019-08-30
+2019-10-29
+2020-01-01 2020-04-23 2020-05-01 2020-05-19 2020-05-25 2020-05-26 2020-07-15 2020-07-31 2020-08-03 2020-10-29
+2021-01-01 2021-04-23 2021-05-13 2021-05-14 2021-05-19 2021-07-15 2021-07-20 2021-07-21 2021-07-22 2021-07-23 2021-08-30
+2021-10-29
+2022-05-02 2022-05-03 2022-05-04 2022-05-19 2022-07-11 2022-07-12 2022-07-15 2022-08-30
+2023-04-21 2023-05-01 2023-05-19 2023-06-28 2023-06-29 2023-06-30 2023-08-30
+2024-01-01 2024-04-10 2024-04-11 2024-04-12 2024-04-23 2024-05-01 2024-06-17 2024-06-18 2024-06-19 2024-07-15 2024-08-30
+2024-10-29
+2025-01-01 2025-03-31 2025-04-01 2025-04-23 2025-05-01 2025-05-19 2025-06-06 2025-06-09 2025-07-15 2025-10-29
+2026-01-01 2026-03-20 2026-04-23 2026-05-01 2026-05-19 2026-05-27 2026-05-28 2026-05-29 2026-07-15 2026-10-29
+2027-01-01 2027-03-09 2027-03-10 2027-03-11 2027-04-23 2027-05-17 2027-05-18 2027-05-19 2027-07-15 2027-08-30 2027-10-29
+"""
+# Trades of 8 February 2023 were cancelled and the market reopened on the 15th. From press reports, for example
+# https://medyascope.tv/2023/02/08/borsa-istanbulda-islemler-durduruldu/
+_BIST_EXCEPTIONAL = "2023-02-08 2023-02-09 2023-02-10 2023-02-13 2023-02-14"
+_BIST_HALF = """
+2018-06-14 2018-08-20 2019-06-03 2019-10-28 2020-07-30 2020-10-28 2021-05-12 2021-07-19 2021-10-28 2022-07-08 2022-10-28
+2023-04-20 2023-06-27 2024-04-09 2024-10-28 2025-06-05 2025-10-28 2026-03-19 2026-05-26 2026-10-28 2027-03-08 2027-10-28
+"""
 
 # Hurricane Sandy, and the day of mourning for President George H. W. Bush.
 _US_EXCEPTIONAL = {date(2012, 10, 29), date(2012, 10, 30), date(2018, 12, 5)}
@@ -131,3 +160,29 @@ def us_calendar(market: MarketSpec, start: date, end: date, *, provenance_id: st
         half_closes=time(13),
         provenance_id=provenance_id,
     )
+
+
+def bist_calendar(market: MarketSpec, start: date, end: date, *, provenance_id: str) -> pa.Table:
+    """Return the calendar of the Borsa Istanbul equity market for a period inside ``BIST_YEARS``."""
+    if market.exchanges != ("XIST",):
+        raise ValueError(f"No built-in calendar for {market.code}")
+    if end < start or start.year not in BIST_YEARS or end.year not in BIST_YEARS:
+        raise ValueError(f"The built-in BIST calendar covers {BIST_YEARS[0]} to {BIST_YEARS[-1]} only")
+    return build_calendar(
+        market,
+        start,
+        end,
+        closed=set(map(date.fromisoformat, f"{_BIST_CLOSED} {_BIST_EXCEPTIONAL}".split())),
+        half=set(map(date.fromisoformat, _BIST_HALF.split())),
+        opens=time(10),
+        closes=time(18),
+        half_closes=time(12, 30),
+        provenance_id=provenance_id,
+    )
+
+
+def builtin_calendar(market: MarketSpec, start: date, end: date, *, provenance_id: str) -> Tuple[pa.Table, str]:
+    """Return the built-in calendar of ``market`` and where it comes from."""
+    if "XIST" in market.exchanges:
+        return bist_calendar(market, start, end, provenance_id=provenance_id), BIST_SOURCE
+    return us_calendar(market, start, end, provenance_id=provenance_id), US_SOURCE

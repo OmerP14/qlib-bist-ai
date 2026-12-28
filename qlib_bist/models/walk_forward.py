@@ -5,7 +5,7 @@ from typing import Iterator, List, Mapping, Sequence, Tuple
 
 import pandas as pd
 
-from .features import input_names, label_name
+from .panel import input_names, label_name
 from .regressors import FittedModel, ModelSpec, train
 
 TRAINING_STEP = 5  # train on every fifth session; neighbouring days have nearly the same label

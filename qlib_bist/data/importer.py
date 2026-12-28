@@ -21,7 +21,7 @@ from qlib_bist.markets import MarketSpec, get_market
 from qlib_bist.security import resolve_inside
 from qlib_bist.security.paths import PathLike
 
-from .calendars import US_SOURCE, session_time, us_calendar
+from .calendars import builtin_calendar, session_time
 from .schemas import SCHEMAS, MarketData, conform
 
 DESCRIPTION_FILE = "dataset.toml"
@@ -233,8 +233,11 @@ def read_dataset(directory: PathLike) -> LocalDataset:
         period = description["builtin_calendar"]
         if "trading_calendar" in tables or set(period) != {"start", "end"}:
             raise DatasetImportError("builtin_calendar needs only start and end, and no trading_calendar file")
-        tables["trading_calendar"] = us_calendar(market, period["start"], period["end"], provenance_id="us-calendar")
-        add_source("us-calendar", US_SOURCE, None)
+        identifier = f"{market.code.lower()}-calendar"
+        tables["trading_calendar"], calendar_source = builtin_calendar(
+            market, period["start"], period["end"], provenance_id=identifier
+        )
+        add_source(identifier, calendar_source, None)
     excluded = _excluded_prices(description.get("exclude_prices", {}))
     if "daily_prices" in tables:
         tables["daily_prices"] = without_excluded(tables["daily_prices"], excluded)

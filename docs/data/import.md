@@ -24,7 +24,7 @@ Names cannot be reused. To correct data, import it again under a new name.
 | `dataset.toml` | Yes | |
 | `instruments` | Yes | |
 | `daily_prices` | Yes | |
-| `trading_calendar` | Yes, or `builtin_calendar` for US markets, 2008 to 2027 | |
+| `trading_calendar` | Yes, or `builtin_calendar`: 2018 to 2027 for BIST, 2008 to 2027 for US markets | |
 | `corporate_actions` | No | Warning: splits and dividends look like losses |
 | `index_membership` | No | Warning: no unbiased index universe |
 | `market_segments`, `price_limits` | No; BIST only | Warning: price limits cannot be checked or simulated |

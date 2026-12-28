@@ -37,3 +37,18 @@ class RuntimePaths:
     def research(self) -> Path:
         """Features, predictions and evaluations of models."""
         return self.root / "research"
+
+    @property
+    def models(self) -> Path:
+        """Imported model files and the history of model statuses."""
+        return self.root / "models"
+
+    @property
+    def colab(self) -> Path:
+        """Archives prepared for upload to Google Colab."""
+        return self.root / "colab"
+
+    @property
+    def risk(self) -> Path:
+        """State of the emergency halt."""
+        return self.root / "risk"

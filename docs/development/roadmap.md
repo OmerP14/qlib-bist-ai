@@ -5,41 +5,42 @@ Each phase needs explicit approval before it starts. Only phases marked **done**
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Security and architecture audit | **Done** |
-| 1 | Secure, reproducible foundation | **Done** |
-| 2 | Data source research, schemas, quality checks and storage | **Done** |
-| 3 | Multi-market data engine: local import, corporate action adjustment, Qlib conversion, US price adapter | **Done** |
-| 3b | First real data: US with the user's own Twelve Data key, BIST after permission | US prices since 2008 **done** for 77 shares, with splits; dividends, historical members and BIST open |
-| 4 | Baseline strategies and BIST market rules | **Done**. BIST rules tested on synthetic data only |
-| 5 | Machine learning models, realistic simulation, research signals | **Done**, awaiting review. [No skill beyond volatility found](../research/models.md) |
-| 6 | Backtesting and benchmark comparison | Planned |
-| 7 | Portfolio and risk management | Planned |
-| 8 | Paper trading | Planned |
-| 9 | Turkish-language dashboard | Planned |
-| 10 | KAP disclosure and news analysis | Planned |
-| 11 | Notifications | Planned |
-| 12 | Extended validation and security review | Planned |
+| 1 | Secure project foundation | **Done** |
+| 2 | Market data architecture | **Done** |
+| 3 | Multi-market data engine | **Done**. US prices since 2008 for 77 shares; no BIST prices yet |
+| 4 | Market simulation and baseline strategies | **Done**. BIST rules tested on synthetic data only |
+| 5 | AI research and validation | **Done**. [No skill beyond volatility found](../research/models.md) |
+| 6 | BIST-first architecture, Google Colab, fundamental analysis and risk management | **Done**, awaiting review. Not run on live Colab; no BIST data |
+| 7 | Automated paper-trading bot | Planned |
+| 8 | News analysis, KAP integration and Telegram notifications | Planned |
+| 9 | Professional Turkish dashboard | Planned |
+| 10 | Prospective evaluation and paper-trading monitoring | Planned |
+
+The numbering was revised with Phase 6. Older commits may use the previous numbers.
 
 ## Decisions needed
 
-**Before real data is used (3b)**
+**Before BIST data can be used**
 
-- US: splits and dividends need a separate source.
-- US: a source of historical index members and delisted shares. Without it, no result can show skill.
-- BIST: which route in [providers](../data/providers.md)?
-- May index notices be stored to rebuild BIST 100 membership since July 2013? Until then, back-tests carry survivorship bias and must say so.
+- Ask Borsa İstanbul for written permission, or buy from DataStore. Steps and a sample letter in Turkish: [BIST sources](../data/bist-veri-kaynaklari.md).
+- Historical BIST 100 members and sectors. Without members, no result can show skill.
+- Permission for processing on Google Colab, asked at the same time.
 
 **Before results are taken seriously**
 
 - Real commissions of the user's broker. The current ones are assumptions.
-- Dividends. Is an own free Alpha Vantage key acceptable, and may its data be stored?
+- Dividends for US shares.
+- Test years fixed in advance; see [governance](../research/governance.md).
 
-**Before Phase 6**
+**Before Phase 7**
 
-- Phase 5 already contains the simulation and the comparison with benchmarks. What should Phase 6 add? Suggested: a universe with historical members first.
+- Which data does the bot run on? Without BIST data, the choices are synthetic data, or US shares with the user's own key.
+- Is once a day after the close enough? The data does not allow more.
+- Unvalidated models may run in isolated paper portfolios only. Is a simple rule wanted next to them, as a comparison?
 
-**Before Phase 10**
+**Before Phase 8**
 
-- What are the access terms of the KAP data service?
+- Terms of the MKK API Portal for individuals, and a Telegram bot token.
 
 **Before anyone else receives signals**
 

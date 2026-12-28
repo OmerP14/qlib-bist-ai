@@ -1,14 +1,14 @@
 """Small, reproducible regression models from scikit-learn.
 
-Fitted models are never written to disk. scikit-learn can only store them with
-pickle, which runs code when loaded; training again from the same data gives the
-same model in seconds. ``FittedModel.version`` identifies it.
+Fitted models are never pickled, because loading a pickle can run code. Training
+again from the same data gives the same model in seconds, and ``portable`` can
+write a model as plain numbers. ``FittedModel.version`` identifies it.
 """
 
 import hashlib
 import json
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Mapping, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Tuple
 
 import numpy as np
 import pandas as pd
@@ -18,6 +18,20 @@ from sklearn.linear_model import LinearRegression, Ridge
 
 SEED = 0
 _TAIL = 0.01  # inputs and labels are limited to these quantiles of the training data
+
+
+_EXTRA_FAMILIES: Dict[str, Callable[..., Any]] = {}
+
+
+def register_family(name: str, build: Callable[..., Any]) -> None:
+    """Add a research model from outside this package, for example from a Colab notebook.
+
+    ``build(**settings)`` must return an object with ``fit(inputs, target)`` and
+    ``predict(inputs)``. It is trained and validated exactly like the built-in ones.
+    """
+    if name in ("linear", "ridge", "random_forest", "hist_gradient_boosting"):
+        raise ValueError(f"{name!r} is a built-in family")
+    _EXTRA_FAMILIES[name] = build
 
 
 @dataclass(frozen=True)
@@ -46,6 +60,8 @@ class ModelSpec:
             return HistGradientBoostingRegressor(
                 early_stopping=False, learning_rate=0.05, max_leaf_nodes=15, random_state=SEED, **settings
             )
+        if self.family in _EXTRA_FAMILIES:
+            return _EXTRA_FAMILIES[self.family](**settings)
         raise ValueError(f"Unknown model family {self.family!r}")
 
 

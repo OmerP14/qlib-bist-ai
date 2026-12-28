@@ -9,7 +9,7 @@ import pandas as pd
 from qlib_bist.backtesting import Assumptions, MarketHistory, information_coefficients, performance, simulate
 from qlib_bist.strategies.decisions import INVESTED, equal_weights, schedule, top_weights
 
-from .features import label_name
+from .panel import label_name
 from .regressors import CANDIDATES, ModelSpec, excess
 from .walk_forward import walk_forward
 

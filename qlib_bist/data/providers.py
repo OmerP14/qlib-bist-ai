@@ -34,6 +34,7 @@ class ProviderTerms:
     redistribution: Optional[bool]
     commercial_use: Optional[bool]
     evidence: str  # quotation, contract or written permission that supports the answers
+    cloud_processing: Optional[bool] = None  # copying the data to a hosted service such as Google Colab
 
     def require_collection_allowed(self) -> None:
         for permission in ("automated_access", "local_storage"):

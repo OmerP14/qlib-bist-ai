@@ -1,8 +1,8 @@
 # Qlib BIST AI
 
-A private research and paper-trading platform for Borsa Istanbul (BIST), with support for US markets, built as an extension of [Microsoft Qlib](https://github.com/microsoft/qlib).
+A private research and paper-trading platform that puts Borsa Istanbul (BIST) first, with US markets second, built as an extension of [Microsoft Qlib](https://github.com/microsoft/qlib).
 
-> **Status: early development.** Data engine, portfolio simulation, baseline strategies and first prediction models are in place. They have run on daily prices of 77 US shares, but not yet on any BIST data. **The models showed no skill beyond buying volatile shares.** No market data is included, there is no dashboard yet, and nothing here produces investment signals.
+> **Status: early development.** Data engine, portfolio simulation, prediction models, risk engine and Google Colab notebooks are in place. **There is no BIST price data yet**, because no free source with clear permission was found. On 77 US shares, **the models showed no skill beyond buying volatile shares**; all of them are marked UNVALIDATED. There is no trading bot and no dashboard yet.
 
 ## What works today
 
@@ -12,24 +12,26 @@ A private research and paper-trading platform for Borsa Istanbul (BIST), with su
 | Qlib runtime | Local initialisation with SQLite experiment tracking (`qlib_bist.config`) |
 | Security guards | Verified pickle loading, configuration allowlist, localhost-only checks (`qlib_bist.security`) |
 | Market data | Import of local CSV and Parquet files, quality checks, Parquet snapshots, point-in-time index membership and conversion to Qlib (`qlib_bist.data`) |
-| Markets | BIST, NASDAQ and NYSE definitions: currency, calendar, costs and price limits (`qlib_bist.markets`) |
+| Markets | BIST, NASDAQ and NYSE definitions: currency, costs and price limits. Official BIST holidays for 2018 to 2027 (`qlib_bist.markets`) |
 | US prices | Adapter for Twelve Data's free plan. Needs your own free API key |
 | Baseline strategies | Equal weight, momentum and moving average, as a yardstick for later models (`qlib_bist.strategies`) |
 | Portfolio simulation | Next-open fills, settlement, price steps, slippage, order size limits and corporate actions (`qlib_bist.backtesting`) |
 | Prediction models | Linear, ridge, random forest and gradient boosting with walk-forward validation, and research signals (`qlib_bist.models`) |
+| Model governance | Statuses, fixed requirements for validation, and model files without executable content |
+| Risk engine | Three profiles, order review with Turkish explanations, drawdown limits and an emergency halt (`qlib_bist.risk`) |
+| Fundamentals | Point-in-time company figures and ratios, aware of inflation accounting. Data for US companies only (`qlib_bist.fundamentals`) |
+| Google Colab | Eight Turkish notebooks for free Colab, tested outside Colab only (`notebooks/colab`) |
 | Tests | Offline tests on synthetic data, with network access blocked (`tests/bist`) |
 
-The packages `models`, `strategies`, `backtesting`, `risk`, `portfolio` and `dashboard` are empty placeholders.
+The packages `portfolio` and `dashboard` are empty placeholders.
 
 ## What is planned
 
-- A permitted source of BIST prices. None is available yet; see [providers](docs/data/providers.md)
-- BIST market rules: price limits by market, price steps, costs and T+2 settlement
-- Baseline and machine learning models with chronological out-of-sample validation
-- Risk management and paper trading
+- A permitted source of BIST prices; see the [report in Turkish](docs/data/bist-veri-kaynaklari.md)
+- Automated paper-trading bot
+- News analysis, KAP disclosures and Telegram notifications
 - Turkish-language dashboard
-- KAP disclosure and news analysis
-- Notifications
+- Prospective evaluation of models in paper trading
 
 Planned features may change or be dropped. See the [roadmap](docs/development/roadmap.md).
 
@@ -44,11 +46,14 @@ You need Windows, Python 3.12, [uv](https://docs.astral.sh/uv/) and the Microsof
 ## Documentation
 
 - [Architecture](docs/architecture/overview.md)
+- [BIST data sources and next steps, in Turkish](docs/data/bist-veri-kaynaklari.md)
+- [Google Colab guide, in Turkish](docs/colab/kurulum.md)
 - [Importing data](docs/data/import.md)
 - [Market data layer](docs/data/schemas.md)
 - [Baseline strategies](docs/strategies/baselines.md)
 - [Portfolio simulation](docs/research/simulation.md)
 - [Prediction models and results](docs/research/models.md) and [provider comparison](docs/data/providers.md)
+- [Model governance](docs/research/governance.md), [risk engine](docs/research/risk.md) and [fundamentals](docs/data/fundamentals.md)
 - [Windows setup](docs/development/windows-setup.md)
 - [Dependencies](docs/development/dependencies.md)
 - [Roadmap](docs/development/roadmap.md)

@@ -69,8 +69,8 @@ def adjustment_factors(prices: pd.Series, actions: pd.DataFrame) -> pd.Series:
     return factors
 
 
-def _instrument_frame(raw: pd.DataFrame, actions: pd.DataFrame, sessions: pd.Index) -> pd.DataFrame:
-    """Return Qlib fields for one instrument, aligned to every session from its first to its last price."""
+def instrument_frame(raw: pd.DataFrame, actions: pd.DataFrame, sessions: pd.Index) -> pd.DataFrame:
+    """Return adjusted prices and other Qlib fields for one instrument, aligned to every session from its first to its last price."""
     raw = raw.set_index("date").sort_index()
     factor = adjustment_factors(raw["close"], actions)
     fields = pd.DataFrame({name: raw[name] * factor for name in ("open", "high", "low", "close")})
@@ -132,7 +132,7 @@ def _write_qlib_files(data: MarketData, target: Path) -> Dict[str, Any]:
             raise ExportError(f"Instrument {code!r}: use capital letters, digits, '.', '_' and '-' only")
     _write_lines(target / "calendars" / "day.txt", [str(day) for day in sessions])
     for code, raw in prices.groupby("instrument_id", sort=True):
-        fields = _instrument_frame(raw, actions[actions["instrument_id"] == code], sessions)
+        fields = instrument_frame(raw, actions[actions["instrument_id"] == code], sessions)
         directory = target / "features" / code_to_fname(code).lower()
         directory.mkdir(parents=True)
         for name, values in fields.items():

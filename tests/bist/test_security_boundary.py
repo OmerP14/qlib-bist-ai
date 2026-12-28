@@ -23,7 +23,7 @@ RESTRICTED_IMPORTS = {
     "socket": set(),
     "urllib": set(),
     "http": set(),
-    "requests": {"data/twelve_data.py", "data/sec_splits.py"},
+    "requests": {"data/twelve_data.py", "data/sec_splits.py", "fundamentals/sec_edgar.py"},
 }
 RESTRICTED_CALLS = {"eval", "exec", "read_pickle", "read_hdf", "system", "popen"}
 

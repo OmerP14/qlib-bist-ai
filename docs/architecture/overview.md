@@ -10,8 +10,12 @@ qlib_bist/            our extension
   data/               import, checks, storage, Qlib conversion            implemented
   strategies/         baseline rules                                     implemented
   backtesting/        portfolio simulation and performance figures       implemented
-  models/             features, models, validation, research signals      implemented
-  risk/ portfolio/ dashboard/      placeholders
+  models/             features, models, validation, governance, signals   implemented
+  fundamentals/       point-in-time company figures and ratios           implemented, no BIST data
+  risk/               order review, profiles, emergency halt             implemented
+  colab/              archives for Google Colab and session state        implemented
+  portfolio/ dashboard/            placeholders
+notebooks/colab/      Colab notebooks in Turkish, Colab-only models
 qlib/                 upstream Microsoft Qlib
 requirements/         our locked environment
 tests/bist/           our offline tests
@@ -20,11 +24,30 @@ var/                  local runtime state, ignored by Git
 
 The data layer does not import Qlib and is described in [market data layer](../data/schemas.md).
 
-Intended data flow (implemented up to signals; the rest is planned):
+Intended data flow (see the table above):
 
 ```text
 Market data -> Validation -> Features -> Models -> Signals -> Risk -> Paper trading -> Reports
 ```
+
+Risk is implemented, but nothing connects signals to it yet. That is Phase 7.
+
+## BIST first
+
+`config/defaults.py` holds the defaults: market BIST, universe BIST 100, 100,000 TRY, Turkish, balanced risk profile. US markets are secondary, with 10,000 USD. Differences between markets stay in `markets.py`, so the same code serves both. Texts that the application shows are Turkish; code, technical documents and command-line help are English.
+
+## Local computer and Google Colab
+
+| Local | Google Colab, free plan |
+|---|---|
+| Data import and checks, inference, ranking, signals, risk, paper trading, later the dashboard and notifications | Feature calculation, training, walk-forward validation, evaluation, export |
+| Holds keys and licensed data | Gets listed source files, and data only with permission for the cloud |
+
+- `colab/archives.py` packs 32 named files, never the repository. Data needs a permission.
+- `colab/workspace.py` stores each step, so that an interrupted session continues.
+- Models return as JSON; see [model files](../research/models.md#model-files).
+- The code in the archive runs without Qlib, YAML or network clients. A test enforces this.
+- Colab's library versions differ from ours: `requirements/colab.lock` recreates them for tests, in a separate environment.
 
 ## Runtime
 

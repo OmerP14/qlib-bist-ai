@@ -89,7 +89,8 @@ def panel(tmp_path_factory):
 
 
 def test_later_prices_change_no_input(panel, tmp_path):
-    from qlib_bist.models.features import build_panel, input_names
+    from qlib_bist.models.features import build_panel
+    from qlib_bist.models.panel import input_names
 
     cut = date(2013, 6, 28)
     prepare(tmp_path, random_market(end=cut))
@@ -183,7 +184,7 @@ def test_training_is_reproducible_finds_real_signals_and_no_false_ones(panel, fa
 
 
 def test_signals(panel):
-    from qlib_bist.models.features import input_names
+    from qlib_bist.models.panel import input_names
     from qlib_bist.models.regressors import train
     from qlib_bist.models.signals import DISCLAIMER, as_records, make_signals
 
@@ -239,6 +240,7 @@ def test_complete_run_with_one_test_only(tmp_path, capsys, monkeypatch):
         main(["evaluate", "r", "--years", "2014", "2014"], paths=paths)
     result = json.loads((paths.research / "r" / "evaluation.json").read_text())
     assert result["label"].startswith("SYNTHETIC DATA") and "not a verified" in result["assumptions"]["source"]
+    assert result["model_status"] == "UNVALIDATED" and result["exploratory"] is False  # invented data was never seen
     names = [row["name"] for row in result["strategies"]["whole shares"]]
     assert {"S01, buy and hold", "equal weight, monthly", "above 200-day average", "ridge 20d"} <= set(names)
     assert main(["signals", "r", "--horizon", "5"], paths=paths) == 0
