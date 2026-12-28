@@ -19,7 +19,9 @@ class MarketSpec:
     timezone: str
     benchmark: str  # code of the index that results are compared with
     lot_size: int  # shares
-    settlement_days: int  # trading days after the trade; not simulated yet
+    settlement_days: int  # trading days after the trade
+    # (price, step): from this price on, prices are multiples of the step. The first price is 0.
+    price_steps: Tuple[Tuple[float, float], ...]
     # Segments with their own daily price limit. Empty if the market has no such limits.
     segments: Tuple[str, ...] = ()
     # Without price limits, a larger close-to-close move is reported for review.
@@ -31,6 +33,19 @@ class MarketSpec:
 
 
 _US: Dict[str, Any] = {"currency": "USD", "timezone": "America/New_York", "lot_size": 1, "settlement_days": 1}
+# SEC Rule 612. Some shares may use half a cent since the 2024 amendment; one cent is the cautious choice.
+_US["price_steps"] = ((0.0, 0.0001), (1.0, 0.01))
+# https://borsaistanbul.com/files/pay-piyasasi-proseduru.pdf, revision of 2026-12-18, table 7. ETFs use table 8.
+_BIST_STEPS = (
+    (0.0, 0.01),
+    (20.0, 0.02),
+    (50.0, 0.05),
+    (100.0, 0.1),
+    (250.0, 0.25),
+    (500.0, 0.5),
+    (1000.0, 1.0),
+    (2500.0, 2.5),
+)
 
 _MARKETS = {
     spec.code: spec
@@ -43,12 +58,13 @@ _MARKETS = {
             benchmark="XU100",
             lot_size=1,
             settlement_days=2,
+            price_steps=_BIST_STEPS,
             segments=("yildiz", "ana", "alt", "yip", "poip"),
         ),
         MarketSpec(code="NASDAQ", exchanges=("XNAS",), benchmark="IXIC", **_US),
         MarketSpec(code="NYSE", exchanges=("XNYS",), benchmark="NYA", **_US),
-        # For universes that span both exchanges, such as the S&P 500.
-        MarketSpec(code="US", exchanges=("XNAS", "XNYS"), benchmark="SPX", **_US),
+        # For universes that span both exchanges, such as the S&P 500. ARCX lists most ETFs.
+        MarketSpec(code="US", exchanges=("XNAS", "XNYS", "ARCX"), benchmark="SPX", **_US),
     )
 }
 

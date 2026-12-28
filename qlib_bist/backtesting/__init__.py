@@ -1,4 +1,15 @@
-"""Back-test reports and comparison with a benchmark.
+"""Portfolio simulation on raw prices, and performance figures. See docs/research/simulation.md."""
 
-Planned; not implemented. Market rules are in ``qlib_bist.markets``. See docs/development/roadmap.md.
-"""
+from .metrics import information_coefficients, performance
+from .simulator import ASSUMPTIONS, Assumptions, MarketHistory, SimulationResult, market_history, simulate
+
+__all__ = [
+    "ASSUMPTIONS",
+    "Assumptions",
+    "MarketHistory",
+    "SimulationResult",
+    "information_coefficients",
+    "market_history",
+    "performance",
+    "simulate",
+]

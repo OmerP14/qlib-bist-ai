@@ -29,8 +29,7 @@ The parameters are common textbook values. They were not tuned on our data and s
 - 95% of the portfolio is invested. The rest covers costs and price changes between decision and trade. Cash earns nothing.
 - Whole shares only. Any order size is filled at the closing price: there is no slippage or volume limit.
 - **BIST price limits:** nothing is bought at the upper limit or sold at the lower one. The order is not repeated until the next month.
-- Settlement is not simulated. These rules never go short or borrow, so it does not affect them.
-- Price steps are not simulated. Closing prices already lie on them.
+- Settlement and price steps are not part of Qlib's exchange. The newer [simulation](../research/simulation.md) has them, and trades at the next open instead.
 - A share that is delisted while held keeps its last price in Qlib. Check such cases by hand.
 - Without dividends in the data, returns are price changes only.
 

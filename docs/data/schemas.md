@@ -1,6 +1,6 @@
 # Market data layer
 
-Implemented in `qlib_bist/data/` and tested on an invented market. It has also processed three years of daily prices for ten US shares, but no BIST data.
+Implemented in `qlib_bist/data/` and tested on an invented market. It has also processed daily prices of 77 US shares and one fund since 2008, but no BIST data.
 
 ```text
 Local files -> import_dataset() \
@@ -29,13 +29,13 @@ Provider    -> collect() -------/   schemas       quality checks     Qlib files 
 | `BIST` | XIST | TRY | XU100 | T+2 | By segment |
 | `NASDAQ` | XNAS | USD | IXIC | T+1 | None |
 | `NYSE` | XNYS | USD | NYA | T+1 | None |
-| `US` | XNAS and XNYS | USD | SPX | T+1 | None |
+| `US` | XNAS, XNYS and ARCX | USD | SPX | T+1 | None |
 
 - `register_market()` adds others.
 - A portfolio has the currency of its market. Combining TRY and USD portfolios needs exchange rates, which are not implemented.
 - `TransactionCosts` has no defaults: commissions depend on your broker, and levies change. US sales, for example, carry an SEC fee of USD 20.60 per million since 2026-04-04. `exchange_kwargs()` passes costs, lot size and price limits to a Qlib back-test.
 - Benchmark codes are names only. Index levels must be imported as an instrument of kind `index`.
-- Settlement and price steps are not simulated. Short-term US trading halts are not modelled.
+- Settlement, price steps and slippage are part of [the simulation](../research/simulation.md). Short-term US trading halts are not modelled.
 
 ## Tables
 

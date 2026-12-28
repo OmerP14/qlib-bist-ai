@@ -238,14 +238,14 @@ COSTS = TransactionCosts("TRY", 0.002, 0.003, 0, date(2024, 1, 1), "invented for
 
 def test_markets_are_separate():
     assert (get_market("BIST").currency, get_market("NYSE").currency) == ("TRY", "USD")
-    assert get_market("US").exchanges == ("XNAS", "XNYS")
+    assert get_market("US").exchanges == ("XNAS", "XNYS", "ARCX")
     with pytest.raises(ValueError, match="Costs are in TRY"):
         exchange_kwargs(get_market("NASDAQ"), COSTS)
     with pytest.raises(SchemaError, match="exchange"):
         build(synthetic_rows(), "NASDAQ")
     with pytest.raises(ValueError, match="Unknown market"):
         get_market("XETRA")
-    custom = MarketSpec("TEST", ("XTST",), "EUR", "Europe/Berlin", "TSTX", 1, 2)
+    custom = MarketSpec("TEST", ("XTST",), "EUR", "Europe/Berlin", "TSTX", 1, 2, ((0.0, 0.01),))
     register_market(custom)
     register_market(custom)
     assert get_market("TEST") is custom

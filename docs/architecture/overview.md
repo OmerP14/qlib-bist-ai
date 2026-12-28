@@ -9,7 +9,9 @@ qlib_bist/            our extension
   markets.py          currency, calendar and rules of each market         implemented
   data/               import, checks, storage, Qlib conversion            implemented
   strategies/         baseline rules                                     implemented
-  models/ backtesting/ risk/ portfolio/ dashboard/      placeholders
+  backtesting/        portfolio simulation and performance figures       implemented
+  models/             features, models, validation, research signals      implemented
+  risk/ portfolio/ dashboard/      placeholders
 qlib/                 upstream Microsoft Qlib
 requirements/         our locked environment
 tests/bist/           our offline tests
@@ -18,7 +20,7 @@ var/                  local runtime state, ignored by Git
 
 The data layer does not import Qlib and is described in [market data layer](../data/schemas.md).
 
-Intended data flow (implemented up to validation and the conversion for Qlib; the rest is planned):
+Intended data flow (implemented up to signals; the rest is planned):
 
 ```text
 Market data -> Validation -> Features -> Models -> Signals -> Risk -> Paper trading -> Reports
@@ -51,6 +53,6 @@ Keep this list complete. It is what can conflict when merging upstream.
 
 ## Known limits for later phases
 
-- Qlib does not model T+2 settlement, price steps or BIST market segments.
+- Qlib does not model settlement, price steps or BIST market segments. `qlib_bist.backtesting` does; see [simulation](../research/simulation.md), which also lists what is still missing.
 - BIST price limits differ by market: 20% in Yıldız, 15% in Ana, 10% in Alt, YİP and PÖİP ([procedure, revision of 2026-12-18](https://borsaistanbul.com/files/pay-piyasasi-proseduru.pdf), section 5.1.11).
 - Qlib annualises daily results with 238 days and sums returns by default. Pass `N` and `mode` explicitly.

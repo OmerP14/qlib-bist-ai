@@ -27,3 +27,13 @@ class RuntimePaths:
     @property
     def qlib_data(self) -> Path:
         return self.root / "data" / "qlib"
+
+    @property
+    def responses(self) -> Path:
+        """Original answers of data services, so that nothing is requested twice."""
+        return self.root / "data" / "responses"
+
+    @property
+    def research(self) -> Path:
+        """Features, predictions and evaluations of models."""
+        return self.root / "research"

@@ -15,7 +15,7 @@ import time
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 from zoneinfo import ZoneInfo
 
 import pyarrow as pa
@@ -23,7 +23,7 @@ import requests
 
 from qlib_bist.config.paths import REPOSITORY_ROOT
 
-from .importer import IMPORTABLE, LocalDataset
+from .importer import IMPORTABLE, LocalDataset, without_excluded
 from .providers import ProviderTerms
 from .schemas import SCHEMAS
 
@@ -31,7 +31,11 @@ API_KEY_VARIABLE = "TWELVE_DATA_API_KEY"
 _URL = "https://api.twelvedata.com/time_series"
 # Our data names the exchange (operating MIC). The service answers with the market
 # segment, for example XNGS for the Nasdaq Global Select Market, and does not find XNAS.
-_EXCHANGES = {"XNAS": ("NASDAQ", {"XNAS", "XNGS", "XNMS", "XNCM"}), "XNYS": ("NYSE", {"XNYS"})}
+_EXCHANGES = {
+    "XNAS": ("NASDAQ", {"XNAS", "XNGS", "XNMS", "XNCM"}),
+    "XNYS": ("NYSE", {"XNYS"}),
+    "ARCX": ("NYSE", {"ARCX"}),
+}
 _MAX_ROWS = 5000
 _MAX_RESPONSE_BYTES = 8 * 1024**2
 _DAILY_CREDITS = 800
@@ -79,6 +83,7 @@ class TwelveDataProvider:
         reference: LocalDataset,
         *,
         api_key: Optional[str] = None,
+        cache: Optional[Path] = None,
         session: Optional[requests.Session] = None,
         sleep: Callable[[float], None] = time.sleep,
         now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
@@ -95,6 +100,8 @@ class TwelveDataProvider:
         self.market = reference.market
         self.unavailable: Dict[str, str] = {}  # instrument -> reason, after fetch()
         self._reference = reference
+        self._cache = cache
+        self._requested = False
         self._key = key
         self._session = session or requests.Session()
         self._session.trust_env = False  # no proxy or .netrc settings from the environment
@@ -120,6 +127,36 @@ class TwelveDataProvider:
             raise ProviderError(f"Twelve Data answered with HTTP status {response.status_code}")
         return content
 
+    def _get(self, parameters: Mapping[str, str]) -> Tuple[bytes, datetime]:
+        """Return a stored answer to exactly this request, or ask the service and store its answer."""
+        if self._cache is None:
+            return self._ask(parameters), self._now()
+        name = hashlib.sha256(json.dumps(parameters, sort_keys=True).encode()).hexdigest()
+        body, description = self._cache / f"{name}.json", self._cache / f"{name}.meta.json"
+        if description.is_file():
+            known = json.loads(description.read_text(encoding="utf-8"))
+            content = body.read_bytes()
+            if hashlib.sha256(content).hexdigest() != known["sha256"]:
+                raise ProviderError(f"The stored answer {body.name} has changed")
+            return content, datetime.fromisoformat(known["retrieved_at"])
+        content, now = self._ask(parameters), self._now()
+        if b'"status":"ok"' in content[-40:].replace(b" ", b""):  # errors are not worth keeping
+            self._cache.mkdir(parents=True, exist_ok=True)
+            body.write_bytes(content)
+            known = {
+                "request": dict(parameters),
+                "retrieved_at": now.isoformat(),
+                "sha256": hashlib.sha256(content).hexdigest(),
+            }
+            description.write_text(json.dumps(known), encoding="utf-8")  # last: marks the pair as complete
+        return content, now
+
+    def _ask(self, parameters: Mapping[str, str]) -> bytes:
+        if self._requested:
+            self._sleep(_SECONDS_PER_CREDIT)
+        self._requested = True
+        return self._request(parameters)
+
     def fetch(self, start: date, end: date) -> Mapping[str, pa.Table]:
         """Return the reference tables plus raw daily prices from ``start`` to ``end``."""
         today = self._now().astimezone(ZoneInfo(self.market.timezone)).date()
@@ -129,13 +166,12 @@ class TwelveDataProvider:
         listings = {row["instrument_id"]: row for row in self._sorted_listings() if row["kind"] != "index"}
         if len(listings) > _DAILY_CREDITS:
             raise ValueError(f"The free plan allows {_DAILY_CREDITS} instruments a day")
+        first_day = {row["instrument_id"]: row["valid_from"] for row in reversed(self._sorted_listings())}
         self.unavailable = {}
         prices: List[Dict[str, Any]] = []
         provenance = self._reference.provenance.to_pylist()
-        for number, (instrument_id, listing) in enumerate(listings.items()):
-            if number:
-                self._sleep(_SECONDS_PER_CREDIT)
-            content = self._request(
+        for instrument_id, listing in listings.items():
+            content, retrieved_at = self._get(
                 {
                     "symbol": listing["symbol"],
                     "exchange": _EXCHANGES[listing["exchange"]][0],
@@ -150,7 +186,8 @@ class TwelveDataProvider:
             rows = self._parse(content, instrument_id, listing)
             digest = hashlib.sha256(content).hexdigest()
             identifier = f"twelve-data-{instrument_id}-{digest[:16]}"
-            rows = [{**row, "provenance_id": identifier} for row in rows if start <= row["date"] <= end]
+            begin = max(start, first_day[instrument_id])
+            rows = [{**row, "provenance_id": identifier} for row in rows if begin <= row["date"] <= end]
             if rows:
                 prices += rows
                 provenance.append(
@@ -158,7 +195,7 @@ class TwelveDataProvider:
                         "provenance_id": identifier,
                         "provider": TERMS.provider,
                         "source": f"{_URL} symbol={listing['symbol']} exchange={_EXCHANGES[listing['exchange']][0]} adjust=none",
-                        "retrieved_at": self._now(),
+                        "retrieved_at": retrieved_at,
                         "content_sha256": digest,
                         "terms_url": TERMS.terms_url,
                         "redistribution_allowed": False,
@@ -166,7 +203,9 @@ class TwelveDataProvider:
                     }
                 )
         tables = {name: self._reference.tables.get(name, SCHEMAS[name].empty_table()) for name in IMPORTABLE}
-        tables["daily_prices"] = pa.Table.from_pylist(prices, schema=SCHEMAS["daily_prices"])
+        tables["daily_prices"] = without_excluded(
+            pa.Table.from_pylist(prices, schema=SCHEMAS["daily_prices"]), self._reference.excluded_prices
+        )
         tables["provenance"] = pa.Table.from_pylist(provenance, schema=SCHEMAS["provenance"])
         return tables
 

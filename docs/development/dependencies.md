@@ -16,7 +16,7 @@
 |---|---|---|---|---|
 | mlflow | `<3.13` | `mlflow-skinny` 3.19 | Yes, the same `mlflow` module | The allowed range has published advisories, one critical. The skinny package also leaves out the Flask server and UI |
 | filelock | `>=3.16,<3.30` | 4.7 | Imported, but Qlib only takes the lock for `file:` tracking, which `LocalExpManager` rejects | The allowed range has 36 published CVEs. Upstream's cap avoids a problem with Linux `fork` and RL data queues |
-| lightgbm | Required | Not installed | No | CVE-2026-92786 had no fixed release on 2026-12-28, and no model is needed yet |
+| lightgbm | Required | Not installed | No | CVE-2026-92786 had no fixed release on 2026-12-28. Phase 5 uses scikit-learn instead |
 | gym | Required | Not installed | No, since the change to `qlib/strategy/base.py` | Unmaintained, and RL is out of scope |
 | matplotlib | Required | Not installed | No, only `qlib.contrib.report` and one PyTorch model | Plotting is not needed yet |
 | jupyter | Required | Not installed | No, never imported by `qlib/` | Large attack surface |

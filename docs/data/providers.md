@@ -37,13 +37,13 @@ Yahoo Finance is not recommended for either market, although it is the usual cho
 
 What the free Twelve Data plan does not give:
 
-- **Splits and dividends.** They must be imported separately. Reconstructing them by comparing adjusted and raw prices was rejected, because it would work around a limit of the plan.
+- **Splits and dividends.** Both need the Grow plan; only the trial symbol AAPL answers. Splits come from [company filings](us-corporate-actions.md); dividends are missing. Reconstructing them by comparing adjusted and raw prices was rejected, because it would work around a limit of the plan.
 - **Delisted shares.** Not confirmed. Without them, a US universe has survivorship bias.
 - **Historical index members.** No source with verified rights was found.
-- **Known history depth.** Not stated for daily data. Prices from August 2020 were available for Apple.
+- **Known history depth.** Not stated for daily data. Daily prices since 2008 were available for all 78 instruments requested, and since 1980 for Apple.
 - **Permission to show or pass on the data.** Prices, charts and signals are for you alone.
 
-US holidays and half days for 2024 to 2027 come from official NYSE announcements and are built in.
+US holidays and half days are built in: from official NYSE announcements for 2024 to 2027, and from the published rules for 2008 to 2023.
 
 ## BIST: prices
 

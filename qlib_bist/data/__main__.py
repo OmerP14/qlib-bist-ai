@@ -62,7 +62,7 @@ def main(arguments: Optional[List[str]] = None, *, paths: RuntimePaths = Runtime
     if options.command == "download":
         from .twelve_data import TwelveDataProvider
 
-        provider = TwelveDataProvider(read_dataset(options.directory))
+        provider = TwelveDataProvider(read_dataset(options.directory), cache=paths.responses)
         data = collect(provider, options.start, options.end)
         for instrument, reason in provider.unavailable.items():
             print(f"No prices for {instrument}: {reason}")

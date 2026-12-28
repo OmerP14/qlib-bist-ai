@@ -139,3 +139,14 @@ def test_command_line(dataset, tmp_path, capsys):
     output = capsys.readouterr().out
     assert "error: daily_prices.invalid_ohlc: 1" in output and "Not saved" in output
     assert not (paths.snapshots / "broken").exists()
+
+
+@pytest.mark.parametrize(
+    "entry, message",
+    [('EXMPL = "x"', "entries of the form"), ('[exclude_prices.EXMPL]\nsoon = "x"', "not a date")],
+)
+def test_malformed_exclusions_are_refused(dataset, entry, message):
+    with (dataset / "dataset.toml").open("a", encoding="utf-8") as stream:
+        stream.write(f"\n[exclude_prices]\n{entry}\n")
+    with pytest.raises(DatasetImportError, match=message):
+        import_dataset(dataset)

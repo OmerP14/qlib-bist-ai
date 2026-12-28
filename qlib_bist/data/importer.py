@@ -8,10 +8,10 @@ filled in: a file is either imported exactly or refused with a reason.
 import hashlib
 import hmac
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 import pyarrow as pa
 import pyarrow.csv as pa_csv
@@ -41,7 +41,7 @@ _DESCRIPTION_TYPES = {
     "redistribution_allowed": bool,
     "is_synthetic": bool,
 }
-_OPTIONAL_TYPES = {"terms_url": str, "sha256": dict, "builtin_calendar": dict}
+_OPTIONAL_TYPES = {"terms_url": str, "sha256": dict, "builtin_calendar": dict, "exclude_prices": dict}
 
 
 class DatasetImportError(ValueError):
@@ -55,6 +55,32 @@ class LocalDataset:
     market: MarketSpec
     tables: Mapping[str, pa.Table]  # every table except those that were not provided
     provenance: pa.Table
+    # Known errors of the source as {(instrument, date): reason}. The rows are left out, never corrected.
+    excluded_prices: Mapping[Tuple[str, date], str] = field(default_factory=dict)
+
+
+def _excluded_prices(entries: Mapping[str, Any]) -> Dict[Tuple[str, date], str]:
+    result = {}
+    for instrument, days in entries.items():
+        if not isinstance(days, dict) or not all(
+            isinstance(reason, str) and reason.strip() for reason in days.values()
+        ):
+            raise DatasetImportError(f"exclude_prices.{instrument} needs entries of the form 2024-01-31 = 'reason'")
+        for day, reason in days.items():
+            try:
+                result[instrument, date.fromisoformat(day)] = reason
+            except ValueError as error:
+                raise DatasetImportError(f"exclude_prices.{instrument}: {day!r} is not a date") from error
+    return result
+
+
+def without_excluded(rows: pa.Table, excluded: Mapping[Tuple[str, date], str]) -> pa.Table:
+    """Remove the excluded price rows. An entry that matches nothing is an error, because it is probably a typo."""
+    keys = list(zip(rows["instrument_id"].to_pylist(), rows["date"].to_pylist()))
+    unknown = set(excluded) - set(keys)
+    if unknown:
+        raise DatasetImportError(f"exclude_prices names rows that do not exist: {sorted(unknown)}")
+    return rows.filter(pa.array([key not in excluded for key in keys], type=pa.bool_()))
 
 
 def _read_bytes(path: Path, limit: int) -> bytes:
@@ -209,7 +235,10 @@ def read_dataset(directory: PathLike) -> LocalDataset:
             raise DatasetImportError("builtin_calendar needs only start and end, and no trading_calendar file")
         tables["trading_calendar"] = us_calendar(market, period["start"], period["end"], provenance_id="us-calendar")
         add_source("us-calendar", US_SOURCE, None)
-    return LocalDataset(market, tables, pa.Table.from_pylist(provenance, schema=SCHEMAS["provenance"]))
+    excluded = _excluded_prices(description.get("exclude_prices", {}))
+    if "daily_prices" in tables:
+        tables["daily_prices"] = without_excluded(tables["daily_prices"], excluded)
+    return LocalDataset(market, tables, pa.Table.from_pylist(provenance, schema=SCHEMAS["provenance"]), excluded)
 
 
 def import_dataset(directory: PathLike) -> MarketData:

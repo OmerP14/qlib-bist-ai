@@ -4,7 +4,7 @@ BIST research and paper-trading extension of Microsoft Qlib. `qlib/` is upstream
 
 ## Phase boundary
 
-Phases 1 to 4 (secure foundation, market data architecture, multi-market data engine, baseline strategies) are implemented. **Do not start a later phase without the user's explicit approval.** Phases are in `docs/development/roadmap.md`. Empty `qlib_bist` subpackages are placeholders, not invitations to fill in.
+Phases 1 to 5 (secure foundation, market data architecture, multi-market data engine, baseline strategies, return-ranking models with a portfolio simulation) are implemented. **Do not start a later phase without the user's explicit approval.** Phases are in `docs/development/roadmap.md`. Empty `qlib_bist` subpackages are placeholders, not invitations to fill in.
 
 ## Commands
 
@@ -24,6 +24,8 @@ Run from the repository root. The default `python` on the development machine is
 - `qlib_bist.data` is independent of providers and of Qlib. Real sources implement `MarketDataProvider`; see `docs/data/schemas.md`. Command line: `python -m qlib_bist.data`.
 - `qlib_bist.markets` holds everything that differs between markets. One data set is one market. Do not test for a market by name elsewhere.
 - `qlib_bist.strategies` holds the baseline rules. Do not tune their parameters; see `docs/strategies/baselines.md`.
+- `qlib_bist.backtesting.simulate()` is the reference for strategy results: next-open fills, settlement, price steps, slippage. See `docs/research/simulation.md`.
+- `qlib_bist.models` trains and tests models. See `docs/research/models.md`.
 - `import qlib_bist` must have no side effects.
 - Details: `docs/architecture/overview.md`
 
@@ -33,13 +35,18 @@ Run from the repository root. The default `python` on the development machine is
 - Do not change upstream dependency bounds in `pyproject.toml`; our environment is defined in `requirements/`.
 - Line length 120, type hints on public functions, English code and documentation.
 - Tests use synthetic data and must pass offline. Never present synthetic data or results as real.
-- Store raw prices. Every row needs provenance, and events need `announced_at`.
+- Test years are used once. Never delete `evaluation.json` to try other settings; new ideas need new data or earlier validation years.
+- Split by time only, with a gap for overlapping labels. Fit every transformation on training rows only.
+- Report results next to the simple rules and single inputs, with uncertainty, and include negative results.
+- Store raw prices. Exclude wrong rows with a reason; never correct or fill them. Every row needs provenance, and events need `announced_at`.
 - Show `UniverseDisclosure.label` next to any back-test figure. Without complete historical membership, results are biased and must say so.
 - Describe a feature as implemented only when code and tests exist.
 - Keep Microsoft copyright headers and `LICENSE` intact.
 
 ## Security rules
 
+- Do not save fitted models. Train again; `model_version` identifies them.
+- Signals are research output. Never connect them to orders, and never add a confidence figure without a calibration test.
 - Never load `.pkl`, `.pt`, `.pth` or similar files from outside this machine. Use `load_verified_pickle` for our own data; save models in native formats.
 - Never pass `trusted=True` or `weights_only=False`.
 - Load workflow YAML with `load_trusted_config`, not `qrun`.

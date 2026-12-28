@@ -2,7 +2,7 @@
 
 A private research and paper-trading platform for Borsa Istanbul (BIST), with support for US markets, built as an extension of [Microsoft Qlib](https://github.com/microsoft/qlib).
 
-> **Status: early development.** The secure foundation, the market data engine and four simple baseline strategies are in place. They have run on daily prices of ten US shares, but not yet on any BIST data. No market data is included, there is no prediction model or dashboard yet, and nothing here produces investment signals.
+> **Status: early development.** Data engine, portfolio simulation, baseline strategies and first prediction models are in place. They have run on daily prices of 77 US shares, but not yet on any BIST data. **The models showed no skill beyond buying volatile shares.** No market data is included, there is no dashboard yet, and nothing here produces investment signals.
 
 ## What works today
 
@@ -15,6 +15,8 @@ A private research and paper-trading platform for Borsa Istanbul (BIST), with su
 | Markets | BIST, NASDAQ and NYSE definitions: currency, calendar, costs and price limits (`qlib_bist.markets`) |
 | US prices | Adapter for Twelve Data's free plan. Needs your own free API key |
 | Baseline strategies | Equal weight, momentum and moving average, as a yardstick for later models (`qlib_bist.strategies`) |
+| Portfolio simulation | Next-open fills, settlement, price steps, slippage, order size limits and corporate actions (`qlib_bist.backtesting`) |
+| Prediction models | Linear, ridge, random forest and gradient boosting with walk-forward validation, and research signals (`qlib_bist.models`) |
 | Tests | Offline tests on synthetic data, with network access blocked (`tests/bist`) |
 
 The packages `models`, `strategies`, `backtesting`, `risk`, `portfolio` and `dashboard` are empty placeholders.
@@ -44,7 +46,9 @@ You need Windows, Python 3.12, [uv](https://docs.astral.sh/uv/) and the Microsof
 - [Architecture](docs/architecture/overview.md)
 - [Importing data](docs/data/import.md)
 - [Market data layer](docs/data/schemas.md)
-- [Baseline strategies](docs/strategies/baselines.md) and [provider comparison](docs/data/providers.md)
+- [Baseline strategies](docs/strategies/baselines.md)
+- [Portfolio simulation](docs/research/simulation.md)
+- [Prediction models and results](docs/research/models.md) and [provider comparison](docs/data/providers.md)
 - [Windows setup](docs/development/windows-setup.md)
 - [Dependencies](docs/development/dependencies.md)
 - [Roadmap](docs/development/roadmap.md)

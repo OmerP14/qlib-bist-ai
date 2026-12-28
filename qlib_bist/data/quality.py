@@ -36,6 +36,19 @@ _CHECKS = [
     ),
     (
         "daily_prices",
+        "isolated_price",
+        "warning",
+        # Far from the close before and from the next open, in the same direction: usually an error of the source.
+        """SELECT instrument_id, date, format('{} {} between a close of {} and an open of {}', field, price, before, after)
+        FROM (SELECT instrument_id, date, before, after, unnest(['open', 'high', 'low', 'close']) AS field,
+                     unnest([open, high, low, close]) AS price
+              FROM (SELECT *, lag(close) OVER w AS before, lead(open) OVER w AS after
+                    FROM daily_prices WINDOW w AS (PARTITION BY instrument_id ORDER BY date)))
+        WHERE before IS NOT NULL AND after IS NOT NULL
+          AND (price < 0.6 * least(before, after) OR price > greatest(before, after) / 0.6)""",
+    ),
+    (
+        "daily_prices",
         "negative_volume",
         "error",
         "SELECT instrument_id, date, 'volume or turnover is negative' FROM daily_prices WHERE volume < 0 OR turnover < 0",

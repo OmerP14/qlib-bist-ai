@@ -24,7 +24,7 @@ Names cannot be reused. To correct data, import it again under a new name.
 | `dataset.toml` | Yes | |
 | `instruments` | Yes | |
 | `daily_prices` | Yes | |
-| `trading_calendar` | Yes, or `builtin_calendar` for US markets, 2024 to 2027 | |
+| `trading_calendar` | Yes, or `builtin_calendar` for US markets, 2008 to 2027 | |
 | `corporate_actions` | No | Warning: splits and dividends look like losses |
 | `index_membership` | No | Warning: no unbiased index universe |
 | `market_segments`, `price_limits` | No; BIST only | Warning: price limits cannot be checked or simulated |
@@ -46,6 +46,15 @@ Each table is one file, `.csv` or `.parquet`. Any other file in the directory is
 - `cash_per_share` is the gross dividend per share held before the event.
 
 Parquet files use the column names and types in `qlib_bist/data/schemas.py`, without `provenance_id`.
+
+## Known errors in a source
+
+List wrong price rows in `dataset.toml`. They are left out, never corrected, and stay visible as missing in the quality report:
+
+```toml
+[exclude_prices.DE]
+2023-06-05 = "the high is below the open"
+```
 
 ## Protection
 
@@ -69,5 +78,6 @@ Parquet files use the column names and types in `qlib_bist/data/schemas.py`, wit
 ```
 
 - One request per share, 7 per minute. The free plan allows 800 a day. The program limits each run, but does not count across runs; at the limit, the service refuses and the download stops without saving.
-- Splits and dividends are not in the free plan. Add them in `corporate_actions`. A move of more than 25% without one is reported.
-- Use `XNAS` or `XNYS` as the exchange. The service reports Nasdaq segments such as `XNGS`; the adapter accepts them.
+- Answers are kept in `var/data/responses/`. Repeating a download costs no requests, and an interrupted one continues where it stopped.
+- Splits and dividends are not in the free plan. Add them in `corporate_actions`; see [US corporate actions](us-corporate-actions.md). A move of more than 25% without one is reported.
+- Use `XNAS`, `XNYS` or, for most ETFs, `ARCX` as the exchange. The service reports Nasdaq segments such as `XNGS`; the adapter accepts them.

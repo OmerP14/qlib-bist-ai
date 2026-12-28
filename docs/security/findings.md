@@ -28,14 +28,16 @@ The unsafe code below still exists in `qlib/`. Our guards only help code that us
 | `qrun` renders templates, logs the environment variables they name, and imports any package | `qlib/cli/run.py` | Project rule: use `load_trusted_config` |
 | Market data used outside its licence | Any provider or import | `collect` requires confirmed permission; imports require a stated authorisation, which cannot be checked; data stays in `var/` |
 | Example data is downloaded without a checksum | `qlib/tests/data.py` | Project rule; blocked in tests by the offline plugin |
-| LightGBM CVE-2026-92786, no fixed release | Not installed | Decide before Phase 5 |
+| LightGBM CVE-2026-92786, no fixed release | Not installed | Reviewed for Phase 5: still no fix in 4.7.0; scikit-learn is used instead |
 | An old token-like string in Git history | `qlib/tests/data.py`, commit `21f0b394` | From public upstream history; not ours, and not tested for validity |
 
 ## How the boundary is enforced
 
 Application code enters Qlib through `init_qlib()`, which always installs `LocalExpManager`. `tests/bist/test_security_boundary.py` reads the source of `qlib_bist` and fails if it imports pickle-like loaders or network clients, passes `trusted` or `weights_only`, or starts Qlib any other way.
 
-The data command line, `python -m qlib_bist.data`, reads only CSV, Parquet and TOML, with size limits, and never follows links out of the dataset directory. `init_qlib()` refuses Qlib data that `export_qlib()` did not write. Only `data/twelve_data.py` may use the network: HTTPS to one fixed address, no redirects, no proxy settings from the environment, and the API key only in a request header.
+The data command line, `python -m qlib_bist.data`, reads only CSV, Parquet and TOML, with size limits, and never follows links out of the dataset directory. `init_qlib()` refuses Qlib data that `export_qlib()` did not write. Only two files may use the network: `data/twelve_data.py` and `data/sec_splits.py`. Both use HTTPS to fixed addresses, no redirects and no proxy settings from the environment. The API key is read from `.env` or the environment, sent only in a request header and never stored with the answers.
+
+Trained models are never written to disk, so there are no model files to trust. `qlib_bist.models` trains again from verified data.
 
 What this does not cover:
 
