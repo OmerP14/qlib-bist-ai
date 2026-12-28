@@ -9,6 +9,9 @@ from typing import Callable
 from qlib_bist.config.paths import RuntimePaths
 from qlib_bist.data.synthetic import synthetic_market
 from qlib_bist.models.governance import ModelRegistry
+from qlib_bist.news.companies import Directory
+from qlib_bist.news.kap import SYNTHETIC_TERMS, KapProvider, SyntheticKap
+from qlib_bist.news.service import refresh
 
 from .database import Database
 from .engine import market_clock, run_cycle, set_up
@@ -51,6 +54,9 @@ def run_demo(paths: RuntimePaths, show: Callable[[str], None], *, sessions: int 
         entry = latest_snapshot(db, "BIST")
         assert entry is not None
         sectors = read_sectors(folder / "sektorler-BIST.csv")
+        codes = sorted(sectors)
+        announcements = KapProvider(SyntheticKap(codes), SYNTHETIC_TERMS, is_synthetic=True)
+        directory = Directory({code: () for code in codes})
         context = None
         for number, day in enumerate(days):
             now = clock.ready_at(day) + timedelta(minutes=5)
@@ -59,6 +65,7 @@ def run_demo(paths: RuntimePaths, show: Callable[[str], None], *, sessions: int 
                 for message in set_up(db, settings, context, now, models=models, registry=registry):
                     show(message)
             result = run_cycle(db, context, now, models=models, registry=registry)
+            refresh(db, [announcements], directory, lambda: now, force=True)
             if result.waiting:
                 raise RuntimeError(f"Demo durdu: {result.waiting}")
             if (number + 1) % 10 == 0 or number + 1 == len(days):

@@ -73,6 +73,8 @@ Durdurmak için `Ctrl+C` veya başka bir pencerede:
 | Kayıtları denetle | `.\bot.cmd dogrula` |
 | Yedek al | `.\bot.cmd yedekle` |
 | Colab paketi | `.\bot.cmd colab-paketi` |
+| Hisse raporu, haberler | [Haber rehberi](haberler.md) |
+| Telefon bildirimi | [Telegram rehberi](telegram.md) |
 | Tüm komutlar | `.\bot.cmd yardim` |
 
 Çoğu komuta `--pazar BIST` veya `--pazar US` ekleyebilirsiniz. Raporlar `var\paper\raporlar` klasörüne de yazılır.

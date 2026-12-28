@@ -10,7 +10,6 @@ service on 2026-12-28.
 
 import hashlib
 import json
-import os
 import time
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -22,6 +21,7 @@ import pyarrow as pa
 import requests
 
 from qlib_bist.config.paths import REPOSITORY_ROOT
+from qlib_bist.security.secrets import read_secret
 
 from .importer import IMPORTABLE, LocalDataset, without_excluded
 from .providers import ProviderTerms
@@ -63,14 +63,7 @@ class ProviderError(RuntimeError):
 
 def find_api_key(env_file: Path = REPOSITORY_ROOT / ".env") -> Optional[str]:
     """Return the key from the environment or from ``.env``, without adding it to the environment."""
-    if os.environ.get(API_KEY_VARIABLE):
-        return os.environ[API_KEY_VARIABLE]
-    if env_file.is_file():
-        for line in env_file.read_text(encoding="utf-8-sig").splitlines():
-            name, _, value = line.partition("=")
-            if name.strip() == API_KEY_VARIABLE:
-                return value.strip().strip("\"'") or None
-    return None
+    return read_secret(API_KEY_VARIABLE, env_file)
 
 
 class TwelveDataProvider:

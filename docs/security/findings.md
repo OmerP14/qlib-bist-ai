@@ -51,6 +51,22 @@ Trained models are never pickled. `models/portable.py` writes and reads them as 
 
 Anyone who can write to `var/paper` can change results. The bot protects against mistakes, not against its owner.
 
+## News and notifications
+
+| Risk | Control |
+|---|---|
+| Instructions, markup or control characters in news | Text is only data: cleaned, limited in length, stored through parameters, sent without formatting. Nothing in it is executed or followed |
+| Hostile feeds | https and named hosts only, no redirects, 5 MB limit, DOCTYPE and ENTITY refused, short timeouts |
+| Collection without permission | Terms checked before every request; KAP, MKK and Borsa İstanbul addresses refused |
+| Telegram token in logs, errors or the database | It is part of the address, so errors are rewritten without it, the library's request log is silenced, and settings errors never repeat values. Tests search for it |
+| Messages to strangers | Only private chats listed in `.env`. The bot reads no commands |
+| Floods and repetition | Unique keys, limits per run and day, expiry |
+| A failing source stops the portfolios | News and notifications run after the bot's jobs, and their errors are contained. A request can delay the next check by some seconds |
+
+Telegram and its operators can read the messages. Whoever controls the bot account at BotFather can read and send in its name.
+
+Published language models are data from strangers. None is stored or loaded here; notebook 08 accepts pinned safetensors files only.
+
 ## Google Colab
 
 | Risk | Control |

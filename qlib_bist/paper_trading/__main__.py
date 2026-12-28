@@ -11,6 +11,7 @@ from typing import Callable, Dict, List, Optional, Sequence
 
 from qlib_bist.config.defaults import MARKET_DEFAULTS
 from qlib_bist.config.paths import REPOSITORY_ROOT, RuntimePaths
+from qlib_bist.intelligence.commands import ResearchCommands, register
 from qlib_bist.models.governance import ModelRegistry
 
 from . import scheduler
@@ -76,6 +77,7 @@ def _arguments() -> argparse.ArgumentParser:
     version = add("yeni-surum", "stratejiyi güncel ayarlarla sıfırdan başlatır; eski kayıtlar saklanır")
     version.add_argument("pazar", choices=list(MARKET_DEFAULTS))
     version.add_argument("strateji", choices=list(BY_NAME))
+    register(add)
     add("yedekle", "veritabanını yedekler")
     back = add("geri-yukle", "bir yedeği geri yükler; mevcut dosya saklanır")
     back.add_argument("dosya", type=Path)
@@ -89,7 +91,7 @@ def _arguments() -> argparse.ArgumentParser:
     return parser
 
 
-class _App:
+class _App(ResearchCommands):
     def __init__(self, options: argparse.Namespace, paths: RuntimePaths, now: Callable[[], datetime]) -> None:
         self.options, self.now = options, now
         self.demo = bool(getattr(options, "demo", False))
@@ -133,7 +135,9 @@ class _App:
         logging.getLogger("qlib_bist").addHandler(handler)
         with self.open() as db:
             print("Bot çalışıyor. Bu pencereyi açık bırakın. Durdurmak için Ctrl+C veya: .\\bot.cmd durdur")
-            self.runner(db).run_forever(lambda text: print(f"{datetime.now():%d.%m.%Y %H:%M} {text}", flush=True))
+            self.runner(db).run_forever(
+                lambda text: print(f"{datetime.now():%d.%m.%Y %H:%M} {text}", flush=True), extras=self.extras(db).run
+            )
         print("Bot durdu.")
         return 0
 
@@ -191,6 +195,7 @@ class _App:
     def calistir(self) -> int:
         with self.open() as db:
             messages = self.runner(db).run_once(manual=True, markets=self.markets)
+            messages += self.extras(db).run()
         print("\n".join(messages) or "Yapılacak iş yok; son seansın işleri tamamlanmış.")
         return 0
 
@@ -357,7 +362,9 @@ class _App:
     def acil_durdur(self) -> int:
         with self.open() as db:
             count = halt_all(db, self.options.neden, self.now())
-        print(f"Tüm portföyler durduruldu; {count} bekleyen emir iptal edildi. Pozisyonlar satılmadı.")
+            print(f"Tüm portföyler durduruldu; {count} bekleyen emir iptal edildi. Pozisyonlar satılmadı.")
+            for message in self.extras(db).notify():
+                print(message)
         return 0
 
     def durdurmayi_kaldir(self) -> int:

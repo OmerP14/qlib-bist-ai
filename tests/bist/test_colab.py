@@ -35,6 +35,7 @@ NAMES = [
     "05_walk_forward_validation",
     "06_model_evaluation",
     "07_secure_model_export",
+    "08_turkish_nlp_evaluation",
     "QLIB_AI_BIST_MASTER",
 ]
 
@@ -64,9 +65,10 @@ def test_notebook_structure(path):
     text, code = "\n".join(cells(path, "markdown")), cells(path, "code")
     for part in ("**Girdi**", "**Çıktı**", "**Donanım**", "CPU", ".env", "yatırım tavsiyesi değildir", "Sentetik"):
         assert part in text, part
-    assert "calisma.notice(" in "\n".join(code)  # says whether the data is synthetic
+    text_only = path.stem.startswith("08")  # works with sentences, not with prices
+    assert text_only or "calisma.notice(" in "\n".join(code)  # says whether the data is synthetic
     assert code[0] == cells(NOTEBOOKS[0], "code")[0]
-    if path.stem not in (NAMES[0], NAMES[-1]):
+    if path.stem not in (NAMES[0], NAMES[-1]) and not text_only:
         assert code[1] == cells(NOTEBOOKS[1], "code")[1]
 
 
@@ -85,6 +87,25 @@ def test_notebook_code_is_safe(path):
                 assert called not in {"eval", "exec", "read_pickle", "load", "save", "mount", "system", "get_ipython"}
     joined = "\n".join(code)
     assert not re.search(r"API_KEY|TOKEN|PASSWORD|userdata", joined, re.IGNORECASE)
+
+
+def test_published_language_models_are_pinned_and_cannot_run_code():
+    source = (ROOT / "notebooks/colab/turkish_models.py").read_text(encoding="utf-8")
+    values = {
+        keyword.arg: getattr(keyword.value, "value", None)
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Call)
+        for keyword in node.keywords
+    }
+    assert values["use_safetensors"] is True and values["token"] is False
+    assert '"trust_remote_code": False' in source and "trust_remote_code=True" not in source
+    namespace = {"__name__": "turkish_models"}
+    exec(compile(source, "turkish_models.py", "exec"), namespace)  # our own file; imports nothing heavy
+    candidates = namespace["CANDIDATES"].values()
+    assert all(re.fullmatch(r"[0-9a-f]{40}", c.revision) and c.licence in ("MIT", "Apache-2.0") for c in candidates)
+    assert not any(re.search(r"\.(bin|pt|pkl|py|h5)$", name) for name in namespace["_FILES"])
+    code = "\n".join(cells(ROOT / "notebooks/colab/08_turkish_nlp_evaluation.ipynb", "code"))
+    assert "MODELLERI_INDIR = False" in code
 
 
 def test_the_code_archive_contains_only_listed_modules(tmp_path):
@@ -119,6 +140,9 @@ def test_the_archive_works_without_qlib_yaml_or_network_clients(tmp_path):
         "import qlib_bist.models.evaluation, qlib_bist.models.governance, qlib_bist.models.portable\n"
         "assert 'code' in qlib_bist.__file__\n"
         "research_models.register()\n"
+        "import turkish_models\n"
+        "from qlib_bist.news.evaluation import compare\n"
+        "assert compare()['event']['kurallar']['examples'] == 55\n"
     )
     result = subprocess.run([sys.executable, "-I", "-c", script], capture_output=True, text=True, cwd=tmp_path)
     assert result.returncode == 0, result.stderr

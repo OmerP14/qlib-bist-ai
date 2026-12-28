@@ -217,8 +217,18 @@ class Runner:
                     messages += self.run_market(market, manual=manual)
         return messages
 
-    def run_forever(self, show: Callable[[str], None], *, sleep: Callable[[float], None] = time.sleep) -> None:
-        """Keep running until a stop is requested or the user presses Ctrl+C."""
+    def run_forever(
+        self,
+        show: Callable[[str], None],
+        *,
+        sleep: Callable[[float], None] = time.sleep,
+        extras: Callable[[], List[str]] = lambda: [],
+    ) -> None:
+        """Keep running until a stop is requested or the user presses Ctrl+C.
+
+        ``extras`` runs after the jobs, outside their lock: optional work such as news and
+        notifications, which must not be able to stop the bot.
+        """
         with exclusive(self.folder, "bot"):
             self.db.set_control(STOP, None)
             self.db.audit(self._now(), "kullanıcı", "bot başladı")
@@ -226,13 +236,19 @@ class Runner:
             try:
                 while self.db.control(STOP) is None:
                     self.db.set_control(HEARTBEAT, stamp(self._now()))
+                    messages: List[str] = []
                     try:
-                        for message in self.run_once():
-                            if message not in shown:  # the same reason for waiting is shown once
-                                show(message)
-                                shown = [*shown[-20:], message]
+                        messages += self.run_once()
                     except AlreadyRunning:
                         pass  # a manual run is busy; look again later
+                    try:
+                        messages += extras()
+                    except Exception as problem:
+                        _LOG.warning("extras failed: %s", type(problem).__name__)
+                    for message in messages:
+                        if message not in shown:  # the same reason for waiting is shown once
+                            show(message)
+                            shown = [*shown[-20:], message]
                     sleep(_POLL_SECONDS)
             except KeyboardInterrupt:
                 pass

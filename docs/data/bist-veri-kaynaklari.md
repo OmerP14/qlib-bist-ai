@@ -22,6 +22,7 @@ Araştırma tarihi: 28.12.2026. Yalnızca herkese açık sayfalar okundu. Hesap 
 | Borsa İstanbul DataStore | Tarihsel gün sonu verisi; ürün listesi yalnızca tarayıcıda görünüyor | Doğrulanmadı | Taahhütname koşullarına bağlı, doğrulanmadı | Doğrulanmadı | Aşağıya bakın | Doğrulanmadı |
 | MKK API Portal (KAP) | 12 KAP veri hizmeti | Evet, API anahtarıyla | Doğrulanmadı | Doğrulanmadı | Duyuruda "ücretsizdir" | Doğrulanmadı |
 | KAP sitesi | Tüm bildirimler | Hayır | Yazılı izin gerekli | Belirtilmemiş | Görüntüleme ücretsiz | İzinsiz yasak |
+| Aracı kurumdan dışa aktarım | Kuruma göre değişir | Hayır, elle | Belirsiz | İzin yok | Hesap sahibine genelde ücretsiz | Yasak |
 | TCMB EVDS | Makro seriler | Evet, web servisi | Yasaklanmamış | Yasaklanmamış | Ücretsiz | Kaynak göstererek serbest; ek ücret alınamaz |
 | Twelve Data | BIST yalnızca Grow planında | Evet | Evet, iç kullanım | **Belirtilmemiş; yüklenmiyor** | Ayda 29 USD | Ayrı anlaşma |
 | Yahoo Finance | BIST hisseleri (`.IS`) | Önceden izin gerekli | Belirtilmemiş | Belirtilmemiş | Ücretsiz | Yasak |
@@ -47,7 +48,30 @@ Borsadan çıkan şirketleri, sembol değişikliklerini, sermaye artırımların
 
 Gönderime hazır e-posta, istenecek veri listesi, DataStore ve MKK adımları ile içe aktarma: **[başvuru rehberi](bist-basvuru-rehberi.md)**.
 
-**Yeni bulgu (28.12.2026):** Borsa İstanbul'un [sık sorulan soruları](https://www.borsaistanbul.com/sss/veri-dagitim-ve-endeks-lisanslama), verinin "Gösterimsiz Kullanımı" için doğrudan kendisiyle Veri Dağıtım Sözleşmesi istiyor. Kişisel araştırmanın buna girip girmediği yazmıyor; izin istenirken sorulmalı.
+## Sözleşme ne diyor?
+
+28.12.2026'da Borsa İstanbul'un herkese açık [Veri Dağıtım Sözleşmesi](https://www.borsaistanbul.com/veriler/veri-yayini/borsa-istanbul-veri-dagitim-sozlesmesi) (sürüm 21.a, 01.01.2026) ve ekleri okundu. Bu bir hukuki görüş değildir.
+
+| Madde | İçerik | Projeye etkisi |
+|---|---|---|
+| 2.7 | Dağıtıcı bir **tüzel kişidir** | Birey olarak bu sözleşmeyi dağıtıcı sıfatıyla imzalayamazsınız |
+| Ek-1, 6.2 | Gerçek kişi abone veriyi "sadece kendi kişisel kullanımına yönelik olarak" kullanabilir ve üçüncü taraflara dağıtamaz | Kişisel kullanım tanınıyor; kapsamı yazmıyor |
+| 3.4 | Kullanma hakkı izleme, işleme, türetme ve saklamayla sınırlıdır | Lehinize okunabilir, ama maddenin konusu dağıtıcının hakkıdır |
+| 2.13 | Gösterimsiz kullanım örnekleri arasında "Yatırım Analiz Hizmetleri" ve algoritmik sistemler var | Botun analizi buna girebilir |
+| Ek-1, 8.1–8.3 | Türetilmiş veri ve gösterimsiz kullanım dağıtıcılara tanınır; imza ve onay ister. Kapsama Borsa İstanbul karar verir | Yazılı yanıt gerekir |
+
+Bulutta işleme hiç geçmiyor.
+
+## Aracı kurumdan indirdiğiniz veri kullanılabilir mi?
+
+| Kullanım | Sonuç |
+|---|---|
+| Ekranda görmek, kişisel not | Kişisel kullanım; aracı kurumunuzun sözleşmesi de geçerlidir |
+| Bu projede saklamak, simülasyon ve model | **Belirsiz: yazılı yanıt gelmeden yapmayın** |
+| Google Colab'a yüklemek | **Hayır.** Google üçüncü taraftır, izin yazmıyor |
+| Başkasına vermek veya yayımlamak | **Hayır** (Ek-1, 6.2) |
+
+Aracı kurumunuza da sorun: "Dışa aktardığım geçmiş fiyatları kendi bilgisayarımda saklayıp kendi yazılımımla analiz edebilir miyim?" Yanıtı yazılı alın. Banka ve aracı kurumların abonelik sözleşmeleri okunamadı; kurallar kurumdan kuruma değişebilir. Hesap şifrenizi hiçbir yazılıma vermeyin.
 
 ## İzin geldikten sonra
 

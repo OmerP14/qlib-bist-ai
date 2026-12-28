@@ -2,7 +2,7 @@
 
 Colab, Google'ın tarayıcıda çalışan ücretsiz Python ortamıdır. Bu projede yalnızca **model araştırması** için kullanılır. Ücretli plan gerekmez.
 
-> **Test durumu:** Dokuz defter, 28.12.2026'da Colab'ın yayımladığı paket sürümleriyle **yerel bir Windows ortamında**, sentetik veriyle baştan sona çalıştırıldı. **Gerçek Google Colab'da henüz çalıştırılmadı.** Dosya yükleme ve indirme pencereleri ile dizi modelleri (LSTM, GRU, Transformer) hiç denenmedi.
+> **Test durumu:** On defter, 28.12.2026'da Colab'ın yayımladığı paket sürümleriyle **yerel bir Windows ortamında**, sentetik veriyle baştan sona çalıştırıldı. **Gerçek Google Colab'da henüz çalıştırılmadı.** Dosya yükleme ve indirme pencereleri ile dizi modelleri (LSTM, GRU, Transformer) ve 08. defterdeki hazır dil modelleri hiç denenmedi.
 
 ## Ne nerede çalışır?
 
@@ -23,14 +23,17 @@ Colab sürekli çalışan bir sunucu değildir: oturum boşta kalınca kapanır,
    .\bot.cmd colab-paketi
    ```
 
-   Komut `var\colab\yukle` klasörüne iki dosya koyar: ana defter (`QLIB_AI_BIST_MASTER.ipynb`) ve `qlib-bist-kod.zip`. Pakette yalnızca listelenmiş 33 Python dosyası vardır; anahtar, veri veya Git geçmişi yoktur.
+   Komut `var\colab\yukle` klasörüne iki dosya koyar: ana defter (`QLIB_AI_BIST_MASTER.ipynb`) ve `qlib-bist-kod.zip`. Pakette yalnızca listelenmiş 39 Python dosyası vardır; anahtar, veri veya Git geçmişi yoktur.
 
 2. **Colab'ı açın:** [colab.research.google.com](https://colab.research.google.com/) adresinde Google hesabınızla oturum açın.
 3. **Ana defteri yükleyin:** **Dosya → Not defteri yükle** ile `QLIB_AI_BIST_MASTER.ipynb` dosyasını seçin.
-4. **Çalıştırın:** **Çalışma zamanı → Tümünü çalıştır**. İlk hücre dosya sorar; `qlib-bist-kod.zip` dosyasını seçin.
-5. İsterseniz ilk hücredeki `KOD_SHA256` alanına komutun yazdığı özeti yapıştırın; dosya farklıysa defter durur.
+4. **GPU:** İlk denemede gerekmez, CPU seçili kalsın. İsterseniz **Çalışma zamanı → Çalışma zamanı türünü değiştir → T4 GPU → Kaydet**.
+5. **Çalıştırın:** **Çalışma zamanı → Tümünü çalıştır**. İlk hücre dosya sorar; `qlib-bist-kod.zip` dosyasını seçin.
+6. İsterseniz ilk hücredeki `KOD_SHA256` alanına komutun yazdığı özeti yapıştırın; dosya farklıysa defter durur.
 
 Defter on adımı sırayla yürütür ve her adımda geçen süreyi, boş belleği ve diski yazar. Hiçbir ayarı değiştirmezseniz **sentetik demo** çalışır. GPU varsa algılanır, yoksa CPU kullanılır.
+
+**İlk çalıştırmada yalnızca sentetik veri kullanın.** Twelve Data dosyası, `.env` veya anahtar yüklemeyin; gelişmiş model kutularını kapalı bırakın.
 
 ## Ayrı defterler
 
@@ -47,6 +50,7 @@ Adımları tek tek incelemek isterseniz `notebooks\colab` klasöründeki defterl
 | 6 | [05_walk_forward_validation.ipynb](../../notebooks/colab/05_walk_forward_validation.ipynb) | Seçilen modeli yıl yıl sınar | Evet |
 | 7 | [06_model_evaluation.ipynb](../../notebooks/colab/06_model_evaluation.ipynb) | Maliyetli simülasyon ve uygunluk raporu | Evet |
 | 8 | [07_secure_model_export.ipynb](../../notebooks/colab/07_secure_model_export.ipynb) | Modeli güvenli dosyaya yazar | Modeli almak isterseniz |
+| 9 | [08_turkish_nlp_evaluation.ipynb](../../notebooks/colab/08_turkish_nlp_evaluation.ipynb) | Türkçe haber sınıflandırmasını ölçer | Hayır |
 
 ## Oturum kesilirse
 
@@ -56,7 +60,7 @@ Adımları tek tek incelemek isterseniz `notebooks\colab` klasöründeki defterl
 
 ## GPU
 
-Temel modeller GPU kullanmaz; CPU seçili bırakın. GPU yalnızca 04. defterde dizi modellerini açarsanız işe yarar: **Çalışma zamanı → Çalışma zamanı türünü değiştir**.
+Temel modeller GPU kullanmaz; CPU seçili bırakın. GPU yalnızca 04. defterde dizi modellerini veya 08. defterde hazır dil modellerini açarsanız işe yarar: **Çalışma zamanı → Çalışma zamanı türünü değiştir**.
 
 ## Gerçek veri
 

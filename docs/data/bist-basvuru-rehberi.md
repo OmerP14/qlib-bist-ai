@@ -6,28 +6,32 @@ Son kontrol: 28.12.2026. Hangi kaynağın neden seçildiği [kaynak raporunda](b
 
 ## 1. Borsa İstanbul'a gönderilecek e-posta
 
-Resmî [sık sorulan sorular](https://www.borsaistanbul.com/sss/veri-dagitim-ve-endeks-lisanslama) sayfası, veri ve endeks soruları için **vyk-marketing@borsaistanbul.com** adresini veriyor. Aynı sayfa, verinin "Gösterimsiz Kullanımı" için doğrudan Borsa İstanbul ile Veri Dağıtım Sözleşmesi imzalanması gerektiğini söylüyor. Yazılımın veriyi kendisinin işlemesi bu tanıma girebilir; bu yüzden metin bunu açıkça soruyor.
+**Adres:** vyk-marketing@borsaistanbul.com (Veri, Teknoloji ve Üye Hizmetleri Direktörlüğü). Telefon: 0212 298 25 72, yedek 0212 298 28 36. Kaynak: [Veri Dağıtım Sözleşmesi](https://www.borsaistanbul.com/veriler/veri-yayini/borsa-istanbul-veri-dagitim-sozlesmesi), sürüm 21.a, Ek-10.
+
+E-posta, sözleşmedeki açık noktaları madde numarasıyla sorar. Neden önemli oldukları [kaynak raporunda](bist-veri-kaynaklari.md#sözleşme-ne-diyor).
 
 Köşeli parantezleri doldurup gönderin:
 
-> **Konu:** Kişisel ve ticari olmayan araştırma için veri kullanım izni talebi
+> **Konu:** Bireysel ve ticari olmayan araştırma için gün sonu verisi kullanım izni
 >
 > Merhaba,
 >
-> Yalnızca kendi bilgisayarımda çalışan, kişisel ve ticari olmayan bir araştırma projesi geliştiriyorum. Proje, gün sonu verileriyle istatistiksel modelleri inceliyor ve sanal parayla simülasyon yapıyor. Gerçek emir iletilmiyor, üçüncü kişilere hizmet, sinyal veya veri sunulmuyor.
+> Yalnızca kendi bilgisayarımda çalışan, kişisel ve ticari olmayan bir araştırma yazılımı geliştiriyorum. Yazılım gün sonu verileriyle istatistiksel modelleri inceliyor ve sanal parayla simülasyon yapıyor. Gerçek emir iletmiyor. Üçüncü kişilere veri, sinyal veya hizmet sunmuyorum.
 >
 > Aşağıdaki kullanımlar için yazılı izninizi rica ediyorum:
 >
-> 1. Ekteki listede yer alan verilerin kişisel araştırma amacıyla kullanılması
-> 2. Bu verilerin sitenizden veya göstereceğiniz bir kanaldan, düşük hızda ve günde bir kez **otomatik olarak indirilmesi**
-> 3. Verilerin kendi bilgisayarımda **süresiz saklanması**
-> 4. Aynı verilerin yalnızca bana ait bir **Google Colab** oturumunda, yani Google sunucularında, geçici olarak işlenmesi
+> 1. Ekte listelenen gün sonu ve geçmiş verilerin kişisel araştırma amacıyla kullanılması
+> 2. Verilerin göstereceğiniz bir kanaldan, günde bir kez otomatik olarak indirilmesi
+> 3. Verilerin kendi bilgisayarımda saklanması ve yazılımla işlenmesi
+> 4. Verilerin yalnızca bana ait bir Google Colab oturumunda, yani Google'ın sunucularında, geçici olarak işlenmesi
 >
-> Ayrıca şu konularda bilgi rica ediyorum:
+> Veri Dağıtım Sözleşmesi'ni (sürüm 21.a) inceledim. Şu noktaları netleştirmenizi rica ederim:
 >
-> - Bu kullanım "Gösterimsiz Kullanım" sayılır mı? Sayılırsa kişisel ve ticari olmayan araştırma için sözleşmesiz veya ücretsiz bir yol var mı?
-> - Verilerden hesaplanan göstergeleri ve model sonuçlarını kendi bilgisayarımda saklamam "türetilmiş veri" kapsamına girer mi?
-> - Bu izin verilemiyorsa DataStore üzerinden bireysel olarak hangi ürünleri, hangi fiyat ve taahhütname koşullarıyla alabilirim? DataStore verileri için otomatik işleme, saklama ve bulutta işleme koşulları nelerdir?
+> - Ek-1 madde 6.2, gerçek kişi abonenin veriyi kişisel kullanımı için kullanabileceğini belirtiyor. Aracı kurumumdan veya bir veri dağıtıcısından aldığım gün sonu verisini kendi bilgisayarımda saklamam ve yazılımla analiz etmem bu kapsamda mıdır?
+> - Bu kullanım madde 2.13'teki "Gösterimsiz Kullanım" veya madde 2.25'teki "Türetilmiş Veri" sayılır mı? Sayılırsa, Ek-1 madde 8.2 sözleşme imzalanmasını istiyor; dağıtıcı ise madde 2.7'ye göre tüzel kişidir. Gerçek kişiler için uygun yol nedir?
+> - Verinin yalnızca benim eriştiğim bir bulut oturumunda işlenmesi üçüncü tarafa dağıtım sayılır mı?
+> - DataStore'dan bireysel olarak satın alınan geçmiş veriler için saklama, yazılımla işleme ve bulutta işleme koşulları nelerdir?
+> - Ücretsiz izin mümkün değilse, bireysel araştırma için en uygun ürün ve bedeli nedir?
 >
 > Verileri yeniden dağıtmayacağımı ve belirteceğiniz kaynak gösterme koşullarına uyacağımı beyan ederim.
 >
@@ -77,7 +81,7 @@ Kayıttan önce veya kayıt sırasında MKK'ya sorun (duyurudaki telefon: 0212 3
 - Duyurudaki "ücretsizdir" ifadesi üretim ortamını da kapsıyor mu?
 - Veriler yerel olarak saklanabilir mi, Google Colab'da işlenebilir mi?
 
-Portal sayfası 28.12.2026'da hata verdiği için bu üç nokta **doğrulanamadı**. Anahtarı yalnızca `.env` dosyasına yazın. Yazılımda MKK bağlantısı henüz yoktur (Faz 8).
+Portal sayfası 28.12.2026'da hata verdiği için bu üç nokta **doğrulanamadı**. Anahtarı yalnızca `.env` dosyasına yazın. Yazılımda bağlantının arayüzü hazırdır, ancak koşullar ve alanlar doğrulanana kadar MKK'ya bağlanmaz.
 
 ## 4. İzinli dosyayı içe aktarma
 

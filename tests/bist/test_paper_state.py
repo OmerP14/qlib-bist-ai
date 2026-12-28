@@ -89,9 +89,10 @@ def test_foreign_newer_and_damaged_files_are_refused(tmp_path):
 
 def test_migration_keeps_a_copy_and_is_all_or_nothing(tmp_path, monkeypatch):
     path = tmp_path / "paper.db"
+    first = database.MIGRATIONS[0]
+    monkeypatch.setattr(database, "MIGRATIONS", [first])
     with Database(path) as opened:
         opened.set_control("x", "1")
-    first = database.MIGRATIONS[0]
     monkeypatch.setattr(database, "MIGRATIONS", [first, "CREATE TABLE extra (y); CREATE TABLE audit (z);"])
     with pytest.raises(DatabaseError):
         Database(path)

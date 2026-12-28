@@ -111,6 +111,14 @@ Obstacles:
 
 Until this is solved, no back-test on BIST 100 may be shown as unbiased. `describe_universe` enforces the check: it requires exactly 100 members in every session, membership announced before it took effect, prices for members that later left, and no data errors. Otherwise its label says `BIASED UNIVERSE`. It cannot detect a wrong but complete list, so a reconstruction also needs manual sampling against the notices.
 
+## Data distribution agreement, read on 2026-12-28
+
+[Version 21.a](https://www.borsaistanbul.com/veriler/veri-yayini/borsa-istanbul-veri-dagitim-sozlesmesi) with its annexes. A distributor is a legal entity (2.7). A private subscriber may use data for personal purposes only and may not pass them on (annex 1, 6.2). Derived data and non-display use, whose examples include investment analysis, are granted to distributors after signature and approval (annex 1, 8.1 to 8.3). Exports from a broker are therefore **not used** here until Borsa İstanbul confirms it in writing. Details in Turkish: [report](bist-veri-kaynaklari.md#sözleşme-ne-diyor).
+
+## News
+
+TCMB's press releases are the only approved feed; see [news](../research/news.md#sources).
+
 ## Before adding a provider
 
 1. Read the current terms and record them in `ProviderTerms`, quoting the clause or attaching the permission.

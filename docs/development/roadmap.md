@@ -11,8 +11,8 @@ Each phase needs explicit approval before it starts. Only phases marked **done**
 | 4 | Market simulation and baseline strategies | **Done**. BIST rules tested on synthetic data only |
 | 5 | AI research and validation | **Done**. [No skill beyond volatility found](../research/models.md) |
 | 6 | BIST-first architecture, Google Colab, fundamental analysis and risk management | **Done**. Not run on live Colab; no BIST data |
-| 7 | [Automated paper trading](../research/paper-trading.md) | **Done**, awaiting review. BIST side tested on synthetic data only |
-| 8 | News analysis, KAP integration and Telegram notifications | Planned |
+| 7 | [Automated paper trading](../research/paper-trading.md) | **Done**. BIST side tested on synthetic data only |
+| 8 | [News analysis, stock reports](../research/news.md), KAP interface and Telegram notifications | **Done**. No KAP connection, no message sent, quality measured on invented sentences |
 | 9 | Professional Turkish dashboard | Planned |
 | 10 | Prospective evaluation and paper-trading monitoring | Planned |
 
@@ -32,9 +32,15 @@ The numbering was revised with Phase 6. Older commits may use the previous numbe
 - Dividends for US shares.
 - Test years fixed in advance; see [governance](../research/governance.md).
 
-**Before Phase 8**
+**To use Phase 8 fully**
 
-- Terms of the MKK API Portal for individuals, and a Telegram bot token.
+- Terms of the MKK API Portal for individuals.
+- A Telegram bot of the user, if messages are wanted: [guide](../paper-trading/telegram.md).
+- Real announcements with labels from another person, to measure the classification.
+
+**Before Phase 9**
+
+- Approval, and the choice of a dashboard library. Interface: `StockReport.to_dict()` and `--json`.
 
 **Before anyone else receives signals**
 

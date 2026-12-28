@@ -14,6 +14,7 @@ from qlib_bist.config.defaults import MARKET_DEFAULTS, PRIMARY_MARKET, RISK_PROF
 from qlib_bist.risk import PROFILES, RiskProfile
 
 SETTINGS_FILE = "ayarlar.toml"
+EXTRAS = ("haber", "telegram")  # optional sections that have nothing to do with trading
 FUNDAMENTAL_FILTERS = ("yok", "pozitif_kar")
 # Name in the file -> field.
 _COSTS = {"baslangic_sermayesi": "capital", "komisyon": "commission", "kayma": "slippage"}
@@ -79,11 +80,20 @@ def _number(name: str, value: Any) -> float:
     return float(value)
 
 
+def read_extra(directory: Path, section: str) -> Dict[str, Any]:
+    """Return one of the optional sections; empty if it does not exist."""
+    path = Path(directory) / SETTINGS_FILE
+    content = tomllib.loads(path.read_text(encoding="utf-8")).get(section, {}) if path.is_file() else {}
+    if not isinstance(content, dict):
+        raise ValueError(f"{SETTINGS_FILE}: [{section}] bir bölüm olmalı")
+    return content
+
+
 def load_settings(directory: Path) -> Dict[str, MarketSettings]:
     """Return the settings of every market, the primary one first."""
     path = Path(directory) / SETTINGS_FILE
     content = tomllib.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    unknown = set(content) - set(MARKET_DEFAULTS)
+    unknown = set(content) - set(MARKET_DEFAULTS) - set(EXTRAS)
     if unknown:
         raise ValueError(f"{SETTINGS_FILE}: bilinmeyen bölüm: {', '.join(sorted(unknown))}")
     order = sorted(MARKET_DEFAULTS, key=lambda code: code != PRIMARY_MARKET)

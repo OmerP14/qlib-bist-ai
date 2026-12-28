@@ -43,8 +43,10 @@ CODE = (
         f"qlib_bist/models/{name}.py"
         for name in ("__init__", "evaluation", "governance", "panel", "portable", "regressors", "walk_forward")
     ),
+    *(f"qlib_bist/news/{name}.py" for name in ("__init__", "classify", "evaluation", "examples", "text")),
     *(f"qlib_bist/colab/{name}.py" for name in ("__init__", "archives", "pipeline", "workspace")),
     "notebooks/colab/research_models.py",
+    "notebooks/colab/turkish_models.py",
 )
 DATA_FILES = frozenset({"manifest.json", "quality_report.parquet", *(f"{name}.parquet" for name in SCHEMAS)})
 MAX_ARCHIVE_BYTES = 512 * 1024**2

@@ -192,8 +192,80 @@ CREATE TABLE audit (
     for verb in ("UPDATE", "DELETE")
 )
 
+_VERSION_2 = """
+CREATE TABLE news (
+    id INTEGER PRIMARY KEY,
+    market TEXT NOT NULL,
+    source TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('HABER', 'KAP')),
+    external_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    url TEXT NOT NULL,
+    published_at TEXT NOT NULL,
+    first_seen_at TEXT NOT NULL,
+    available_at TEXT NOT NULL CHECK (available_at >= published_at AND available_at >= first_seen_at),
+    is_synthetic INTEGER NOT NULL,
+    permission TEXT NOT NULL,
+    content_sha256 TEXT NOT NULL,
+    duplicate_of INTEGER REFERENCES news,
+    UNIQUE (market, source, external_id, content_sha256)
+);
+CREATE INDEX news_by_time ON news (market, published_at);
+CREATE TABLE news_companies (
+    news_id INTEGER NOT NULL REFERENCES news,
+    instrument TEXT NOT NULL,
+    evidence TEXT NOT NULL CHECK (evidence IN ('KAYNAK', 'BASLIK', 'METIN')),
+    relevance INTEGER NOT NULL CHECK (relevance BETWEEN 1 AND 3),
+    PRIMARY KEY (news_id, instrument)
+);
+CREATE INDEX news_by_company ON news_companies (instrument);
+CREATE TABLE news_labels (
+    news_id INTEGER NOT NULL REFERENCES news,
+    rules TEXT NOT NULL,
+    event TEXT NOT NULL,
+    events TEXT NOT NULL,
+    sentiment TEXT NOT NULL CHECK (sentiment IN ('OLUMLU', 'NOTR', 'OLUMSUZ')),
+    evidence TEXT NOT NULL,
+    recorded_at TEXT NOT NULL,
+    PRIMARY KEY (news_id, rules)
+);
+CREATE TABLE news_sources (
+    source TEXT PRIMARY KEY,
+    status TEXT NOT NULL CHECK (status IN ('TAMAM', 'HATA')),
+    detail TEXT NOT NULL,
+    failures INTEGER NOT NULL,
+    checked_at TEXT NOT NULL,
+    next_at TEXT NOT NULL
+);
+CREATE TABLE notifications (
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL,
+    dedupe_key TEXT NOT NULL UNIQUE,
+    text TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('BEKLIYOR', 'TAMAM', 'DENEME', 'BASARISIZ', 'SURESI_GECTI'))
+);
+CREATE TABLE deliveries (
+    notification_id INTEGER NOT NULL REFERENCES notifications,
+    recipient TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('GONDERILIYOR', 'GONDERILDI', 'TEKRAR', 'BELIRSIZ', 'BASARISIZ')),
+    attempts INTEGER NOT NULL,
+    next_at TEXT NOT NULL,
+    detail TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (notification_id, recipient)
+);
+""" + "".join(
+    f"CREATE TRIGGER {table}_no_{verb.lower()} BEFORE {verb} ON {table} "
+    f"BEGIN SELECT RAISE(ABORT, '{table} is append-only'); END;\n"
+    for table in ("news", "news_companies", "news_labels")
+    for verb in ("UPDATE", "DELETE")
+)
+
 # One script per schema version. Never change a published script; append the next one.
-MIGRATIONS: List[str] = [_VERSION_1]
+MIGRATIONS: List[str] = [_VERSION_1, _VERSION_2]
 
 
 class DatabaseError(RuntimeError):
